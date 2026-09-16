@@ -13,7 +13,8 @@ export interface WorkspaceCreateRequest {
   readonly extra?: unknown;
 }
 
-/** Host-owned control-plane operation used by workspace-orchestrating consumers. */
+/** Host-owned control-plane operations used by workspace-orchestrating consumers. */
 export interface WorkspaceCreator {
   create(input: WorkspaceCreateRequest): Promise<WorkspaceInfo>;
+  remove(workspaceId: string): Promise<void>;
 }

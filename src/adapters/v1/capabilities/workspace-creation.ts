@@ -20,6 +20,10 @@ interface V1RawClient {
     readonly body: unknown;
     readonly headers: Readonly<Record<string, string>>;
   }): Promise<unknown>;
+  delete(options: {
+    readonly url: string;
+    readonly headers: Readonly<Record<string, string>>;
+  }): Promise<unknown>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,10 +50,19 @@ function rawClient(context: V1WorkspaceCreationContext): V1RawClient {
       "OpenCode v1 SDK transport does not expose POST",
     );
   }
+  const remove = Reflect.get(raw, "delete");
+  if (typeof remove !== "function") {
+    throw new InvalidHostContextError(
+      "OpenCode v1 SDK transport does not expose DELETE",
+    );
+  }
 
   return {
     post(options) {
       return Reflect.apply(post, raw, [options]) as Promise<unknown>;
+    },
+    delete(options) {
+      return Reflect.apply(remove, raw, [options]) as Promise<unknown>;
     },
   };
 }
@@ -90,23 +103,41 @@ function toWorkspaceInfo(value: unknown): WorkspaceInfo {
   });
 }
 
-function responseData(value: unknown): unknown {
+function responseData(
+  value: unknown,
+  operation: "creation" | "removal",
+): unknown {
   if (!isRecord(value)) return value;
   if (value.error !== undefined && value.error !== null) {
-    throw new Error("OpenCode v1 workspace creation failed", {
+    throw new Error(`OpenCode v1 workspace ${operation} failed`, {
       cause: value.error,
     });
   }
   return "data" in value ? value.data : value;
 }
 
+function createWorkspaceId(): string {
+  return `wrk_${globalThis.crypto.randomUUID()}`;
+}
+
+async function removeWorkspace(
+  transport: V1RawClient,
+  workspaceId: string,
+): Promise<void> {
+  const response = await transport.delete({
+    url: `/experimental/workspace/${encodeURIComponent(workspaceId)}`,
+    headers: {},
+  });
+  responseData(response, "removal");
+}
+
 /**
- * Build the v1 canonical Workspace creation operation.
+ * Build the v1 canonical Workspace host controller.
  *
- * v1.18.30 exposes the control-plane route but its generated SDK surface does
- * not provide a Workspace method. The adapter therefore reuses the SDK's own
- * configured transport so authentication, directory routing, and in-process
- * server fetch behavior remain identical to generated SDK calls.
+ * v1.18.30 exposes the control-plane routes but its generated SDK surface does
+ * not provide Workspace lifecycle methods. The adapter therefore reuses the
+ * SDK's own configured transport so authentication, directory routing, and
+ * in-process server fetch behavior remain identical to generated SDK calls.
  */
 export function createV1WorkspaceCreator(
   context: V1WorkspaceCreationContext,
@@ -119,17 +150,39 @@ export function createV1WorkspaceCreator(
         throw new TypeError("Workspace create type must be a non-empty string");
       }
 
-      const response = await transport.post({
-        url: "/experimental/workspace",
-        body: {
-          type: input.type,
-          branch: input.branch ?? null,
-          ...(input.extra === undefined ? {} : { extra: input.extra }),
-        },
-        headers: { "Content-Type": "application/json" },
-      });
+      const workspaceId = createWorkspaceId();
+      try {
+        const response = await transport.post({
+          url: "/experimental/workspace",
+          body: {
+            id: workspaceId,
+            type: input.type,
+            branch: input.branch ?? null,
+            ...(input.extra === undefined ? {} : { extra: input.extra }),
+          },
+          headers: { "Content-Type": "application/json" },
+        });
 
-      return toWorkspaceInfo(responseData(response));
+        return toWorkspaceInfo(responseData(response, "creation"));
+      } catch (createError) {
+        try {
+          await removeWorkspace(transport, workspaceId);
+        } catch (rollbackError) {
+          throw new AggregateError(
+            [createError, rollbackError],
+            "OpenCode v1 workspace creation failed and host rollback also failed",
+            { cause: createError },
+          );
+        }
+        throw createError;
+      }
+    },
+
+    async remove(workspaceId: string): Promise<void> {
+      if (typeof workspaceId !== "string" || workspaceId.trim() === "") {
+        throw new TypeError("Workspace remove id must be a non-empty string");
+      }
+      await removeWorkspace(transport, workspaceId);
     },
   };
 }

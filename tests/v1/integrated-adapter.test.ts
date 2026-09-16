@@ -77,7 +77,13 @@ async function assertAllV1MappingsComposeBehindOneServer(): Promise<void> {
   });
 
   const hooks = await plugin({
-    client: { app: undefined, _client: { post() { throw new Error("not invoked"); } } },
+    client: {
+      app: undefined,
+      _client: {
+        post() { throw new Error("not invoked"); },
+        delete() { throw new Error("not invoked"); },
+      },
+    },
     experimental_workspace: {
       register(type) {
         events.push(`workspace:${type}`);

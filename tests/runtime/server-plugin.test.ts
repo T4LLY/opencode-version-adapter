@@ -123,6 +123,9 @@ async function assertWorkspaceCreationControllerReachesBindingFactory(): Promise
             },
           };
         },
+        async delete() {
+          return { data: undefined };
+        },
       },
     },
   });
@@ -155,6 +158,9 @@ async function assertWorkspaceCreationRequiresBindingFactoryOnV1(): Promise<void
       client: {
         _client: {
           async post() {
+            throw new Error("not called");
+          },
+          async delete() {
             throw new Error("not called");
           },
         },
