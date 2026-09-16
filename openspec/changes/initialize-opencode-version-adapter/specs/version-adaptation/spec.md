@@ -512,9 +512,11 @@ Client application logging is not part of this initial required shared surface b
 
 ### Requirement: Host workspace creation is a narrow host-control capability
 
-The workspace-creation capability MUST create only the canonical OpenCode host Workspace record through the generation's verified control-plane operation. It MUST NOT provision or copy backing files, choose a consumer backend, create or move Sessions, grant orchestration authority, or absorb consumer rollback policy.
+The `workspace-creation` capability MUST expose only canonical OpenCode host Workspace creation and removal through generation-verified control-plane operations. It MUST NOT provision or copy backing files, choose a consumer backend, create or move Sessions, grant orchestration authority, or decide consumer rollback policy.
 
-The shared request MUST contain only the consumer-selected Workspace adapter `type`, an optional `branch`, and optional opaque `extra`. A successful operation MUST return canonical shared `WorkspaceInfo` supplied by the host.
+The shared create request MUST contain only the consumer-selected Workspace adapter `type`, an optional `branch`, and optional opaque `extra`. A successful create MUST return canonical shared `WorkspaceInfo` supplied by the host. Removal MUST accept only a canonical Workspace id and MUST delegate to the host Workspace removal operation; it MUST NOT directly delete consumer backing storage outside the host Workspace adapter lifecycle.
+
+A rejected shared create MUST be failure-atomic at the canonical host Workspace-record boundary. If a generation may persist the Workspace record before its create operation returns, the generation adapter MUST retain enough generation-local identity to invoke the verified host removal operation before rejecting. Generation-specific Workspace id allocation used only to make that rollback targetable MUST remain inside the generation adapter and MUST NOT become a shared consumer input.
 
 #### Scenario: OpenCode v1 creates a canonical host Workspace
 
@@ -525,22 +527,45 @@ The shared request MUST contain only the consumer-selected Workspace adapter `ty
 - **AND** `type`, optional `branch`, and optional `extra` are forwarded without consumer-specific reinterpretation
 - **AND** the returned host Workspace is normalized as shared `WorkspaceInfo`
 
+#### Scenario: OpenCode v1 removes a canonical host Workspace
+
+- **GIVEN** OpenCode v1.18.30 exposes `DELETE /experimental/workspace/:id`
+- **WHEN** an approved consumer requests removal of a canonical Workspace id through the shared controller
+- **THEN** the v1 adapter reuses the configured SDK transport to invoke that verified host route
+- **AND** does not emulate removal by deleting directories, editing host databases, or invoking consumer backend APIs directly
+
 #### Scenario: The v1 configured SDK transport is unavailable
 
 - **WHEN** workspace creation is required but the pinned v1 client does not expose the configured transport required by the verified emulation
 - **THEN** activation fails as invalid host context
 - **AND** the adapter does not fall back to an unauthenticated raw HTTP request or infer host routing in consumer code
 
-#### Scenario: OpenCode reports workspace creation failure
+#### Scenario: OpenCode reports workspace creation failure after persisting host state
 
-- **WHEN** the v1 host operation reports an error instead of a Workspace
-- **THEN** the shared create operation rejects and preserves the host failure as its cause where available
-- **AND** the adapter does not fabricate canonical Workspace identity
+- **GIVEN** the v1 host may insert the canonical Workspace record before adapter creation or synchronization completes
+- **WHEN** the host create request ultimately reports an error
+- **THEN** the v1 adapter SHALL invoke the verified host Workspace removal operation for the generation-local id used by that create attempt before rejecting
+- **AND** a rejected shared create SHALL NOT leave an unknown canonical Workspace record solely because the host failed after persistence
+- **AND** the original create failure SHALL remain available as the primary cause when rollback succeeds
+
+#### Scenario: Host rollback after create failure also fails
+
+- **WHEN** the v1 create request fails after canonical host state may have been persisted
+- **AND** the verified host removal operation also fails
+- **THEN** the shared create operation SHALL reject with an explicit cleanup failure that preserves both the create failure and rollback failure for diagnostics
+- **AND** SHALL NOT report successful creation or successful rollback
+
+#### Scenario: OpenCode reports explicit workspace removal failure
+
+- **WHEN** the host removal operation reports an error
+- **THEN** the shared removal operation rejects and preserves the host failure as its cause where available
+- **AND** the adapter does not fabricate successful removal
 
 #### Scenario: A consumer requires host workspace creation from the server entrypoint
 
 - **WHEN** `workspace-creation` is required on a supported generation
 - **THEN** the generation-independent binding factory receives a `WorkspaceCreator` for that activation
+- **AND** that controller exposes both canonical create and remove operations
 - **AND** static bindings without a binding factory fail initialization because they have no generation-independent channel through which to receive that host controller
 
 #### Scenario: An unsupported generation is selected

@@ -14,6 +14,7 @@ OpenCode plugin API generations expose different integration contracts, which ot
 - Treat `requiredCapabilities` as a set-semantic declaration: duplicate ids are diagnosed when possible, deduplicated, and installed only once.
 - Establish OpenCode v1 and OpenCode v2 as the initial generations, while allowing later generations to be added without rewriting consumer business logic.
 - Derive the initial capability inventory from four real reference consumers: Folder-Oriented Agents (FOA), demand-runtime, opencode-agents-feed, and opencode-skill-usage.
+- Extend the existing `workspace-creation` host-control capability only as required by wasix-isolate to expose canonical host Workspace rollback/removal without absorbing consumer backing-workspace policy.
 
 ## Capabilities
 

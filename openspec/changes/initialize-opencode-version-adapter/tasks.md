@@ -25,6 +25,7 @@
 - [x] 3.2 Evaluate `opencode-plugin-compat` only for required v1 behavior and use it only where its semantics match; verify no dependency is added solely for unused API coverage.
 - [x] 3.3 Promote the Workspace creation source context required by wasix-isolate into the shared contract; map v1 plugin `directory`/`worktree` and optional native `from` without exposing unused create-time environment values or fabricating a missing source Workspace.
 - [x] 3.4 Add the host `workspace-creation` capability required by wasix-isolate; expose a generation-independent `WorkspaceCreator`, emulate the pinned v1 route through the configured SDK transport, classify v2.0.3 unsupported, and verify unsupported generations fail before consumer binding construction.
+- [ ] 3.5 Extend `WorkspaceCreator` with canonical host Workspace removal and make v1 create failure-atomic at the host-record boundary by targeting the same generation-local Workspace id for rollback; use only the verified v1 DELETE route, preserve v2.0.3 as unsupported, and add create/remove/rollback failure coverage.
 
 ## 4. Implement the OpenCode v2 adapter
 
