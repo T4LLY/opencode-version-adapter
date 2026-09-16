@@ -552,7 +552,8 @@ A rejected shared create MUST be failure-atomic at the canonical host Workspace-
 
 - **WHEN** the v1 create request fails after canonical host state may have been persisted
 - **AND** the verified host removal operation also fails
-- **THEN** the shared create operation SHALL reject with an explicit cleanup failure that preserves both the create failure and rollback failure for diagnostics
+- **THEN** the shared create operation SHALL reject with an explicit shared rollback-failure type that preserves both the create failure and rollback failure for diagnostics
+- **AND** the failure SHALL identify the canonical Workspace id whose removal could not be proven
 - **AND** SHALL NOT report successful creation or successful rollback
 
 #### Scenario: OpenCode reports explicit workspace removal failure

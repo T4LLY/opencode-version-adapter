@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "../../src/contract/capabilities.js";
 import { InvalidHostContextError } from "../../src/contract/errors.js";
+import { WorkspaceCreationRollbackError } from "../../src/contract/workspace-creation.js";
 import type { WorkspaceInfo } from "../../src/contract/workspace-registration.js";
 import {
   createV1WorkspaceCreationCapability,
@@ -143,8 +144,12 @@ async function assertRollbackFailurePreservesBothFailures(): Promise<void> {
   } catch (caught) {
     error = caught;
   }
-  assert(error instanceof AggregateError, "double failure must reject as an aggregate cleanup failure");
-  assert(error.errors.length === 2, "aggregate cleanup failure must retain both failures");
+  assert(
+    error instanceof WorkspaceCreationRollbackError,
+    "double failure must reject as a shared workspace rollback failure",
+  );
+  assert(error.workspaceId.startsWith("wrk_"), "rollback failure must expose the affected canonical Workspace id");
+  assert(error.errors.length === 2, "rollback failure must retain both failures");
   const createFailure = error.errors[0];
   const removeFailure = error.errors[1];
   assert(createFailure instanceof Error && createFailure.cause === hostError, "create failure must be retained");

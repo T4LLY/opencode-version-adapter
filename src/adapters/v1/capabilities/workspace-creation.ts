@@ -1,8 +1,9 @@
 import { CAPABILITIES } from "../../../contract/capabilities.js";
 import { InvalidHostContextError } from "../../../contract/errors.js";
-import type {
-  WorkspaceCreateRequest,
-  WorkspaceCreator,
+import {
+  type WorkspaceCreateRequest,
+  type WorkspaceCreator,
+  WorkspaceCreationRollbackError,
 } from "../../../contract/workspace-creation.js";
 import type { WorkspaceInfo } from "../../../contract/workspace-registration.js";
 import type { V1CapabilityAdapter } from "../adapter.js";
@@ -168,10 +169,10 @@ export function createV1WorkspaceCreator(
         try {
           await removeWorkspace(transport, workspaceId);
         } catch (rollbackError) {
-          throw new AggregateError(
-            [createError, rollbackError],
-            "OpenCode v1 workspace creation failed and host rollback also failed",
-            { cause: createError },
+          throw new WorkspaceCreationRollbackError(
+            workspaceId,
+            createError,
+            rollbackError,
           );
         }
         throw createError;

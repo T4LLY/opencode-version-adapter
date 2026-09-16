@@ -227,6 +227,8 @@ Rejected because it would make lifecycle handling a consumer responsibility and 
 
 Consumers will distinguish unsupported capability, initialization failure, and invalid host context without depending on native OpenCode exception classes. Generation-specific failures may remain attached as diagnostic causes.
 
+Workspace creation is additionally required to expose a generation-independent rollback-failure type when host creation fails and canonical Workspace removal cannot be proven. That failure carries the affected canonical Workspace id and both underlying failures so a consumer can retain resources that may still be referenced by host state without inspecting a v1-specific exception.
+
 Alternative considered: forward raw OpenCode errors unchanged.
 
 Rejected because consumers would then depend on version-specific error types and messages that this package is intended to isolate.

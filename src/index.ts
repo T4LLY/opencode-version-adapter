@@ -67,6 +67,7 @@ export {
 export {
   type WorkspaceCreateRequest,
   type WorkspaceCreator,
+  WorkspaceCreationRollbackError,
 } from "./contract/workspace-creation.js";
 
 export {
