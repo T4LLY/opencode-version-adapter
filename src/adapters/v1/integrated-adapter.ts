@@ -48,6 +48,10 @@ import {
   type V1WorkspaceRegistrationContext,
 } from "./capabilities/workspace-registration.js";
 import {
+  createV1WorkspaceCreationCapability,
+  type V1WorkspaceCreationContext,
+} from "./capabilities/workspace-creation.js";
+import {
   createV1ChatParamsHook,
   type V1ChatParamsHandler,
   type V1ChatParamsHook,
@@ -78,9 +82,9 @@ export interface V1CapabilityBindings {
 }
 
 /** Narrow v1 PluginInput subset required by the approved mappings. */
-export interface V1IntegratedContext
-  extends V1WorkspaceRegistrationContext,
-    V1DiagnosticContext {}
+export type V1IntegratedContext = V1WorkspaceRegistrationContext &
+  V1WorkspaceCreationContext &
+  V1DiagnosticContext;
 
 /** Narrow v1 Hooks subset emitted by the integrated server mapping. */
 export interface V1IntegratedHooks {
@@ -208,6 +212,12 @@ export function createIntegratedV1ServerPlugin(
   }
   if (configHandlers.length > 0) {
     hooks.config = createV1ConfigHook(configHandlers);
+  }
+
+  if (required.has(CAPABILITIES.workspaceCreation)) {
+    capabilityAdapters.push(
+      createV1WorkspaceCreationCapability() as V1CapabilityAdapter<V1IntegratedContext>,
+    );
   }
 
   if (

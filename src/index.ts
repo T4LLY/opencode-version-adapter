@@ -65,6 +65,11 @@ export {
 } from "./contract/workspace-registration.js";
 
 export {
+  type WorkspaceCreateRequest,
+  type WorkspaceCreator,
+} from "./contract/workspace-creation.js";
+
+export {
   type HostEventDelivery,
   type HostEventDeliveryContext,
 } from "./contract/host-event-delivery.js";

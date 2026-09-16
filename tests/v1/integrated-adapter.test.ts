@@ -19,6 +19,7 @@ const allV1Capabilities = [
   CAPABILITIES.agentPermissionRules,
   CAPABILITIES.subagentDepth,
   CAPABILITIES.workspaceRegistration,
+  CAPABILITIES.workspaceCreation,
 ] as const satisfies RequiredCapabilities;
 
 async function assertAllV1MappingsComposeBehindOneServer(): Promise<void> {
@@ -76,6 +77,7 @@ async function assertAllV1MappingsComposeBehindOneServer(): Promise<void> {
   });
 
   const hooks = await plugin({
+    client: { app: undefined, _client: { post() { throw new Error("not invoked"); } } },
     experimental_workspace: {
       register(type) {
         events.push(`workspace:${type}`);

@@ -487,6 +487,7 @@ For the Phase 0 OpenCode baselines, the adapter specification records the follow
 | ordered agent permission rules | native | native |
 | global subagent-depth control | native | unsupported |
 | workspace adapter registration | native | unsupported |
+| host workspace creation | emulated | unsupported |
 
 Client application logging is not part of this initial required shared surface because the only observed use is FOA best-effort diagnostic logging and OpenCode v2.0.3 exposes no equivalent logging operation in the Promise plugin context. TUI support is not claimed by this server matrix.
 
@@ -502,9 +503,55 @@ Client application logging is not part of this initial required shared surface b
 - **THEN** setup fails as an unsupported required capability
 - **AND** the adapter does not emulate workspace registration through filesystem or configuration side effects
 
+#### Scenario: wasix-isolate requires host workspace creation on v2.0.3
+
+- **WHEN** wasix-isolate declares host workspace creation as required on OpenCode v2.0.3
+- **THEN** setup fails as an unsupported required capability before consumer binding construction
+- **AND** the adapter does not fabricate workspace creation through filesystem, session, or configuration side effects
+
+
+### Requirement: Host workspace creation is a narrow host-control capability
+
+The workspace-creation capability MUST create only the canonical OpenCode host Workspace record through the generation's verified control-plane operation. It MUST NOT provision or copy backing files, choose a consumer backend, create or move Sessions, grant orchestration authority, or absorb consumer rollback policy.
+
+The shared request MUST contain only the consumer-selected Workspace adapter `type`, an optional `branch`, and optional opaque `extra`. A successful operation MUST return canonical shared `WorkspaceInfo` supplied by the host.
+
+#### Scenario: OpenCode v1 creates a canonical host Workspace
+
+- **GIVEN** OpenCode v1.18.30 exposes the canonical experimental Workspace creation route
+- **AND** its generated SDK omits a Workspace creation method
+- **WHEN** an approved consumer calls the shared workspace creator
+- **THEN** the v1 adapter reuses the SDK client's configured transport to invoke the canonical host route
+- **AND** `type`, optional `branch`, and optional `extra` are forwarded without consumer-specific reinterpretation
+- **AND** the returned host Workspace is normalized as shared `WorkspaceInfo`
+
+#### Scenario: The v1 configured SDK transport is unavailable
+
+- **WHEN** workspace creation is required but the pinned v1 client does not expose the configured transport required by the verified emulation
+- **THEN** activation fails as invalid host context
+- **AND** the adapter does not fall back to an unauthenticated raw HTTP request or infer host routing in consumer code
+
+#### Scenario: OpenCode reports workspace creation failure
+
+- **WHEN** the v1 host operation reports an error instead of a Workspace
+- **THEN** the shared create operation rejects and preserves the host failure as its cause where available
+- **AND** the adapter does not fabricate canonical Workspace identity
+
+#### Scenario: A consumer requires host workspace creation from the server entrypoint
+
+- **WHEN** `workspace-creation` is required on a supported generation
+- **THEN** the generation-independent binding factory receives a `WorkspaceCreator` for that activation
+- **AND** static bindings without a binding factory fail initialization because they have no generation-independent channel through which to receive that host controller
+
+#### Scenario: An unsupported generation is selected
+
+- **WHEN** `workspace-creation` is required on a generation classified unsupported
+- **THEN** required-capability preflight fails before invoking the consumer binding factory
+- **AND** the consumer does not receive a missing or partial workspace controller
+
 ### Requirement: Workspace adaptation is limited to host registration
 
-The workspace capability MUST adapt only the host registration and lifecycle boundary required to expose a consumer-owned workspace adapter. It MUST NOT absorb workspace implementation behavior from demand-runtime.
+The workspace capability MUST adapt only the host registration and lifecycle boundary required to expose a consumer-owned workspace adapter. It MUST NOT absorb backing-workspace implementation behavior from demand-runtime or wasix-isolate.
 
 #### Scenario: demand-runtime registers its workspace adapter
 

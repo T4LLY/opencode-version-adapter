@@ -17,3 +17,9 @@ export {
   type V1IntegratedServerOptions,
   type V1IntegratedServerPlugin,
 } from "./integrated-adapter.js";
+
+export {
+  createV1WorkspaceCreationCapability,
+  createV1WorkspaceCreator,
+  type V1WorkspaceCreationContext,
+} from "./capabilities/workspace-creation.js";

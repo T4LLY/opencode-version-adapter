@@ -27,6 +27,7 @@ const support = {
   [CAPABILITIES.agentPermissionRules]: CAPABILITY_SUPPORT.emulated,
   [CAPABILITIES.subagentDepth]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.workspaceRegistration]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
 } satisfies CapabilitySupportMap;
 
 runCapabilityConformanceSuite({

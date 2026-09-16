@@ -1,7 +1,9 @@
 import {
   CAPABILITIES,
   createOpenCodeServerPlugin,
+  AdapterInitializationError,
   UnsupportedCapabilityError,
+  type WorkspaceCreator,
 } from "../../src/index.js";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -90,6 +92,104 @@ async function assertBindingsCanBeCreatedFromHostOptions(): Promise<void> {
   void v1;
 }
 
+
+async function assertWorkspaceCreationControllerReachesBindingFactory(): Promise<void> {
+  let request: unknown;
+  let creator: WorkspaceCreator | undefined;
+  const plugin = createOpenCodeServerPlugin({
+    id: "workspace-create-v1",
+    requiredCapabilities: [CAPABILITIES.workspaceCreation],
+    createBindings({ workspaceCreation }) {
+      assert(workspaceCreation !== undefined, "v1 binding factory must receive workspace creation");
+      creator = workspaceCreation;
+      return {};
+    },
+  });
+
+  const hooks = await plugin.server({
+    client: {
+      _client: {
+        async post(input: unknown) {
+          request = input;
+          return {
+            data: {
+              id: "workspace-created",
+              type: "demand",
+              name: "forked",
+              branch: null,
+              directory: null,
+              extra: { handoff: "token-1" },
+              projectID: "project-1",
+            },
+          };
+        },
+      },
+    },
+  });
+  assert(creator !== undefined, "binding factory must retain a usable creator");
+  const workspace = await creator.create({
+    type: "demand",
+    extra: { handoff: "token-1" },
+  });
+  await (hooks as { dispose: () => Promise<void> }).dispose();
+
+  assert(workspace.id === "workspace-created", "creator must return canonical Workspace info");
+  assert(
+    request !== null &&
+      typeof request === "object" &&
+      Reflect.get(request, "url") === "/experimental/workspace",
+    "workspace creation must use the v1 host route",
+  );
+}
+
+async function assertWorkspaceCreationRequiresBindingFactoryOnV1(): Promise<void> {
+  const plugin = createOpenCodeServerPlugin({
+    id: "workspace-create-static-bindings",
+    requiredCapabilities: [CAPABILITIES.workspaceCreation],
+    bindings: {},
+  });
+
+  let error: unknown;
+  try {
+    await plugin.server({
+      client: {
+        _client: {
+          async post() {
+            throw new Error("not called");
+          },
+        },
+      },
+    });
+  } catch (caught) {
+    error = caught;
+  }
+  assert(
+    error instanceof AdapterInitializationError,
+    "v1 workspace creation must require createBindings",
+  );
+}
+
+async function assertV2WorkspaceCreationFailsBeforeBindingFactory(): Promise<void> {
+  let factoryCalls = 0;
+  const plugin = createOpenCodeServerPlugin({
+    id: "workspace-create-v2",
+    requiredCapabilities: [CAPABILITIES.workspaceCreation],
+    createBindings() {
+      factoryCalls += 1;
+      return {};
+    },
+  });
+
+  let error: unknown;
+  try {
+    await plugin.setup({});
+  } catch (caught) {
+    error = caught;
+  }
+  assert(error instanceof UnsupportedCapabilityError, "v2 workspace creation must fail unsupported");
+  assert(factoryCalls === 0, "unsupported v2 capability must fail before binding construction");
+}
+
 async function assertGenerationSupportDifferenceNeedsNoConsumerBranch(): Promise<void> {
   let registered = false;
   const plugin = createOpenCodeServerPlugin({
@@ -142,5 +242,8 @@ async function assertGenerationSupportDifferenceNeedsNoConsumerBranch(): Promise
 void (async () => {
   await assertOneDefaultExportSupportsBothLoaderShapes();
   await assertBindingsCanBeCreatedFromHostOptions();
+  await assertWorkspaceCreationControllerReachesBindingFactory();
+  await assertWorkspaceCreationRequiresBindingFactoryOnV1();
+  await assertV2WorkspaceCreationFailsBeforeBindingFactory();
   await assertGenerationSupportDifferenceNeedsNoConsumerBranch();
 })();

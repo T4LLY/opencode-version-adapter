@@ -1,7 +1,12 @@
 import type { AgentPermissionRulesProvider } from "./contract/agent-permission.js";
 import type { AgentRegistration } from "./contract/agent-registration.js";
-import type { RequiredCapabilities } from "./contract/capabilities.js";
+import {
+  CAPABILITIES,
+  assertRequiredCapabilitiesSupported,
+  type RequiredCapabilities,
+} from "./contract/capabilities.js";
 import type { DiagnosticReporter } from "./contract/diagnostics.js";
+import { AdapterInitializationError } from "./contract/errors.js";
 import type { HostEventDelivery } from "./contract/host-event-delivery.js";
 import type { Cleanup, MaybePromise } from "./contract/lifecycle.js";
 import type {
@@ -14,11 +19,14 @@ import type {
   ToolBeforeExecution,
 } from "./contract/tool-execution.js";
 import type { WorkspaceRegistration } from "./contract/workspace-registration.js";
+import type { WorkspaceCreator } from "./contract/workspace-creation.js";
 import {
   createIntegratedV1ServerPlugin,
   type V1IntegratedContext,
 } from "./adapters/v1/integrated-adapter.js";
+import { createV1WorkspaceCreator } from "./adapters/v1/capabilities/workspace-creation.js";
 import { createIntegratedV2Adapter } from "./adapters/v2/integrated-adapter.js";
+import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./adapters/v2/support.js";
 import { createV2ServerDefinition } from "./adapters/v2/capabilities/server-lifecycle.js";
 import type { V2IntegratedContext } from "./adapters/v2/integrated-adapter.js";
 
@@ -41,6 +49,7 @@ export interface OpenCodeServerBindings {
 
 export interface OpenCodeServerBindingsContext {
   readonly options: unknown;
+  readonly workspaceCreation?: WorkspaceCreator;
 }
 
 export type OpenCodeServerBindingsFactory = (
@@ -84,15 +93,30 @@ export function createOpenCodeServerPlugin(
   return {
     id: options.id,
     async server(context: unknown, hostOptions?: unknown) {
-      const bindings = resolveBindings(options, hostOptions);
+      const v1Context = context as V1IntegratedContext;
+      const workspaceCreation = options.requiredCapabilities.includes(
+        CAPABILITIES.workspaceCreation,
+      )
+        ? createV1WorkspaceCreator(v1Context)
+        : undefined;
+      if (workspaceCreation !== undefined && options.createBindings === undefined) {
+        throw new AdapterInitializationError(
+          "workspace-creation requires createBindings so the consumer can receive the host controller",
+        );
+      }
+      const bindings = resolveBindings(options, hostOptions, workspaceCreation);
       const server = createIntegratedV1ServerPlugin({
         requiredCapabilities: options.requiredCapabilities,
         bindings,
         diagnostics: options.diagnostics,
       });
-      return server(context as V1IntegratedContext);
+      return server(v1Context);
     },
     async setup(context: unknown) {
+      assertRequiredCapabilitiesSupported(
+        options.requiredCapabilities,
+        OPEN_CODE_V2_CAPABILITY_SUPPORT,
+      );
       const bindings = resolveBindings(options, readV2HostOptions(context));
       const v2 = createV2ServerDefinition<V2IntegratedContext>({
         id: options.id,
@@ -117,9 +141,13 @@ export function createOpenCodeServerPlugin(
 function resolveBindings(
   options: OpenCodeServerPluginOptions,
   hostOptions: unknown,
+  workspaceCreation?: WorkspaceCreator,
 ): OpenCodeServerBindings {
   if (options.createBindings !== undefined) {
-    return options.createBindings({ options: hostOptions });
+    return options.createBindings({
+      options: hostOptions,
+      ...(workspaceCreation === undefined ? {} : { workspaceCreation }),
+    });
   }
   return options.bindings;
 }

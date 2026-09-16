@@ -22,6 +22,7 @@ const support = {
   [CAPABILITIES.agentPermissionRules]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.subagentDepth]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.workspaceRegistration]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
 } satisfies CapabilitySupportMap;
 
 async function assertServerSetupOwnsAdapterHandle(): Promise<void> {

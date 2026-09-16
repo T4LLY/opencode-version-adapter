@@ -24,6 +24,7 @@
 - [x] 3.1 Implement only the v1 mappings required by the approved capability set; verify existing FOA behavior remains unchanged in v1-focused tests.
 - [x] 3.2 Evaluate `opencode-plugin-compat` only for required v1 behavior and use it only where its semantics match; verify no dependency is added solely for unused API coverage.
 - [x] 3.3 Promote the Workspace creation source context required by wasix-isolate into the shared contract; map v1 plugin `directory`/`worktree` and optional native `from` without exposing unused create-time environment values or fabricating a missing source Workspace.
+- [x] 3.4 Add the host `workspace-creation` capability required by wasix-isolate; expose a generation-independent `WorkspaceCreator`, emulate the pinned v1 route through the configured SDK transport, classify v2.0.3 unsupported, and verify unsupported generations fail before consumer binding construction.
 
 ## 4. Implement the OpenCode v2 adapter
 
