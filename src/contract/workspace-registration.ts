@@ -22,17 +22,31 @@ export interface LocalWorkspaceTarget {
 }
 
 /**
+ * Generation-independent source context available when a Workspace is created.
+ *
+ * `hostDirectory` and `hostWorktree` describe the OpenCode host activation that
+ * owns the registration. `sourceWorkspace` is present only when the selected
+ * generation explicitly supplies a source Workspace; adapters must not
+ * fabricate one when the host omits it.
+ */
+export interface WorkspaceCreationContext {
+  readonly hostDirectory: string;
+  readonly hostWorktree: string;
+  readonly sourceWorkspace?: WorkspaceInfo;
+}
+
+/**
  * Consumer-owned Workspace lifecycle.
  *
- * OpenCode-generation-specific arguments that the approved consumer does not
- * use (for example v1 create-time environment/from values) stay out of the
- * shared contract and are absorbed by the generation adapter.
+ * OpenCode-generation-specific values that no approved consumer needs (for
+ * example v1 create-time environment variables) stay out of the shared
+ * contract and are absorbed by the generation adapter.
  */
 export interface WorkspaceAdapter {
   readonly name: string;
   readonly description: string;
   configure(info: WorkspaceInfo): MaybePromise<WorkspaceInfo>;
-  create(info: WorkspaceInfo): MaybePromise<void>;
+  create(info: WorkspaceInfo, context: WorkspaceCreationContext): MaybePromise<void>;
   remove(info: WorkspaceInfo): MaybePromise<void>;
   target(info: WorkspaceInfo): MaybePromise<LocalWorkspaceTarget>;
 }

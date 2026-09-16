@@ -2,6 +2,7 @@ import { CAPABILITIES } from "../../src/contract/capabilities.js";
 import { InvalidHostContextError } from "../../src/contract/errors.js";
 import type {
   WorkspaceAdapter,
+  WorkspaceCreationContext,
   WorkspaceInfo,
 } from "../../src/contract/workspace-registration.js";
 import {
@@ -25,7 +26,10 @@ const info: WorkspaceInfo = Object.freeze({
   projectID: "project-1",
 });
 
-function createConsumerAdapter(events: string[]): WorkspaceAdapter {
+function createConsumerAdapter(
+  events: string[],
+  onCreate?: (context: WorkspaceCreationContext) => void,
+): WorkspaceAdapter {
   return {
     name: "Demand Workspace",
     description: "Isolated demand-runtime Writer workspace",
@@ -34,8 +38,9 @@ function createConsumerAdapter(events: string[]): WorkspaceAdapter {
       events.push("configure");
       return Object.freeze({ ...input, directory: "/tmp/workspace-1" });
     },
-    async create(input) {
+    async create(input, context) {
       assert(input === info, "create must receive the original WorkspaceInfo");
+      onCreate?.(context);
       events.push("create");
     },
     async remove(input) {
@@ -54,12 +59,17 @@ async function assertRegistrationAndLifecycleMapping(): Promise<void> {
   const events: string[] = [];
   let registeredType: string | undefined;
   let registeredAdapter: V1WorkspaceAdapter | undefined;
+  let creation: WorkspaceCreationContext | undefined;
   const capability = createV1WorkspaceRegistrationCapability({
     type: "demand",
-    adapter: createConsumerAdapter(events),
+    adapter: createConsumerAdapter(events, (context) => {
+      creation = context;
+    }),
   });
 
   const cleanup = await capability.install({
+    directory: "/repo/packages/app",
+    worktree: "/repo",
     experimental_workspace: {
       register(type, adapter) {
         registeredType = type;
@@ -86,10 +96,20 @@ async function assertRegistrationAndLifecycleMapping(): Promise<void> {
     "configure result must pass through unchanged",
   );
 
+  const sourceWorkspace = Object.freeze({ ...info, id: "source-workspace" });
   await registeredAdapter.create(
     info,
     { OPENCODE_WORKSPACE_ID: "workspace-1" },
-    { ...info, id: "source-workspace" },
+    sourceWorkspace,
+  );
+  assert(creation !== undefined, "create must receive normalized source context");
+  assert(
+    creation.hostDirectory === "/repo/packages/app" && creation.hostWorktree === "/repo",
+    "v1 must expose the host activation directory and worktree",
+  );
+  assert(
+    creation.sourceWorkspace === sourceWorkspace,
+    "v1 must preserve an explicitly supplied native source Workspace",
   );
   const target = await registeredAdapter.target(info);
   await registeredAdapter.remove(info);
@@ -101,6 +121,35 @@ async function assertRegistrationAndLifecycleMapping(): Promise<void> {
   assert(
     events.join("|") === "register|configure|create|target|remove",
     "v1 wrapper must expose only the approved consumer lifecycle in host order",
+  );
+}
+
+async function assertMissingNativeSourceIsNotFabricated(): Promise<void> {
+  let registeredAdapter: V1WorkspaceAdapter | undefined;
+  let creation: WorkspaceCreationContext | undefined;
+  const capability = createV1WorkspaceRegistrationCapability({
+    type: "demand",
+    adapter: createConsumerAdapter([], (context) => {
+      creation = context;
+    }),
+  });
+
+  await capability.install({
+    directory: "/repo/packages/app",
+    worktree: "/repo",
+    experimental_workspace: {
+      register(_type, adapter) {
+        registeredAdapter = adapter;
+      },
+    },
+  });
+
+  assert(registeredAdapter !== undefined, "v1 must register the native adapter");
+  await registeredAdapter.create(info, {});
+  assert(creation !== undefined, "create must receive normalized source context");
+  assert(
+    creation.sourceWorkspace === undefined,
+    "v1 must not fabricate a source Workspace when the native host omits `from`",
   );
 }
 
@@ -123,6 +172,36 @@ async function assertMissingRegistryFailsClosed(): Promise<void> {
   );
 }
 
+async function assertMissingHostPathsFailAtCreate(): Promise<void> {
+  let registeredAdapter: V1WorkspaceAdapter | undefined;
+  const capability = createV1WorkspaceRegistrationCapability({
+    type: "demand",
+    adapter: createConsumerAdapter([]),
+  });
+
+  await capability.install({
+    experimental_workspace: {
+      register(_type, adapter) {
+        registeredAdapter = adapter;
+      },
+    },
+  });
+
+  assert(registeredAdapter !== undefined, "v1 must register the native adapter");
+
+  let error: unknown;
+  try {
+    await registeredAdapter.create(info, {});
+  } catch (caught) {
+    error = caught;
+  }
+
+  assert(
+    error instanceof InvalidHostContextError,
+    "workspace creation must fail closed when v1 host directory/worktree context is unavailable",
+  );
+}
+
 function assertInvalidTypeRejectedBeforeHostMutation(): void {
   let error: unknown;
   try {
@@ -139,6 +218,8 @@ function assertInvalidTypeRejectedBeforeHostMutation(): void {
 
 void (async () => {
   await assertRegistrationAndLifecycleMapping();
+  await assertMissingNativeSourceIsNotFabricated();
   await assertMissingRegistryFailsClosed();
+  await assertMissingHostPathsFailAtCreate();
   assertInvalidTypeRejectedBeforeHostMutation();
 })();

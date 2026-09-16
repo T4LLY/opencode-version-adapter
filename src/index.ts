@@ -59,6 +59,7 @@ export {
 export {
   type LocalWorkspaceTarget,
   type WorkspaceAdapter,
+  type WorkspaceCreationContext,
   type WorkspaceInfo,
   type WorkspaceRegistration,
 } from "./contract/workspace-registration.js";

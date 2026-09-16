@@ -4,6 +4,7 @@ import type { MaybePromise } from "../../../contract/lifecycle.js";
 import type {
   LocalWorkspaceTarget,
   WorkspaceAdapter,
+  WorkspaceCreationContext,
   WorkspaceInfo,
   WorkspaceRegistration,
 } from "../../../contract/workspace-registration.js";
@@ -29,18 +30,44 @@ export interface V1WorkspaceRegistry {
 }
 
 export interface V1WorkspaceRegistrationContext {
+  readonly directory?: string;
+  readonly worktree?: string;
   readonly experimental_workspace?: V1WorkspaceRegistry;
+}
+
+function requiredHostPath(
+  value: string | undefined,
+  field: "directory" | "worktree",
+): string {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new InvalidHostContextError(
+      `OpenCode v1 workspace registration requires PluginInput.${field}`,
+    );
+  }
+  return value;
+}
+
+function creationContext(
+  context: V1WorkspaceRegistrationContext,
+  sourceWorkspace: WorkspaceInfo | undefined,
+): WorkspaceCreationContext {
+  return Object.freeze({
+    hostDirectory: requiredHostPath(context.directory, "directory"),
+    hostWorktree: requiredHostPath(context.worktree, "worktree"),
+    ...(sourceWorkspace === undefined ? {} : { sourceWorkspace }),
+  });
 }
 
 /**
  * Wrap a consumer-owned Workspace adapter in OpenCode v1's native shape.
  *
- * The approved demand-runtime consumer does not use v1's create-time `env` or
- * `from` arguments, so they are intentionally not promoted into the shared
- * contract.
+ * v1 create-time environment variables remain generation-local. The host
+ * activation directory/worktree and an explicit native `from` Workspace, when
+ * supplied, are normalized into the shared Workspace creation context.
  */
 export function toV1WorkspaceAdapter(
   adapter: WorkspaceAdapter,
+  context: V1WorkspaceRegistrationContext,
 ): V1WorkspaceAdapter {
   return {
     name: adapter.name,
@@ -48,8 +75,8 @@ export function toV1WorkspaceAdapter(
     configure(info) {
       return adapter.configure(info);
     },
-    async create(info) {
-      await adapter.create(info);
+    async create(info, _env, from) {
+      await adapter.create(info, creationContext(context, from));
     },
     async remove(info) {
       await adapter.remove(info);
@@ -84,7 +111,10 @@ export function createV1WorkspaceRegistrationCapability(
         );
       }
 
-      registry.register(registration.type, toV1WorkspaceAdapter(registration.adapter));
+      registry.register(
+        registration.type,
+        toV1WorkspaceAdapter(registration.adapter, context),
+      );
     },
   };
 }

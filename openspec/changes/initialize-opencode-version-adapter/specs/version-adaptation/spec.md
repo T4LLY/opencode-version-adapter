@@ -519,6 +519,36 @@ The workspace capability MUST adapt only the host registration and lifecycle bou
 - **THEN** the adapter registers the consumer-owned workspace adapter only after every rollback-capable required mapping has installed successfully
 - **AND** disposal does not fabricate an unregister operation that OpenCode v1 does not provide
 
+### Requirement: Workspace creation source context is normalized without fabrication
+
+The workspace capability MUST expose the minimum host source context required by an approved consumer to create its Workspace without requiring generation-specific context reconstruction. Generation-specific create-time values that no approved consumer requires MUST remain outside the shared contract.
+
+#### Scenario: OpenCode v1 supplies host activation paths
+
+- **GIVEN** OpenCode v1.18.30 plugin input exposes `directory` and `worktree`
+- **WHEN** the registered consumer Workspace adapter receives a create call
+- **THEN** the shared Workspace creation context includes those values as the host directory and host worktree
+- **AND** the v1 create-time environment map is not exposed through the shared contract
+
+#### Scenario: OpenCode v1 supplies an explicit source Workspace
+
+- **WHEN** the native v1 Workspace adapter `create` callback receives its optional `from` Workspace
+- **THEN** the shared Workspace creation context exposes that same Workspace as the source Workspace
+- **AND** no consumer-specific source or path policy is applied by the version adapter
+
+#### Scenario: OpenCode v1 omits the optional source Workspace
+
+- **GIVEN** the pinned v1.18.30 `Workspace.create()` call site invokes the adapter with configuration and environment but no `from` argument
+- **WHEN** the consumer Workspace adapter receives the normalized create call
+- **THEN** the shared source Workspace is absent
+- **AND** the version adapter does not fabricate a source Workspace from project metadata, directory paths, or consumer assumptions
+
+#### Scenario: Required host activation paths are unavailable
+
+- **WHEN** a generation mapping cannot provide the host directory or host worktree required by the shared Workspace creation context
+- **THEN** Workspace creation fails as invalid host context before invoking the consumer create operation
+- **AND** the adapter does not substitute the process current working directory or another inferred path
+
 ### Requirement: TUI adaptation is a separate runtime boundary
 
 TUI plugin adaptation MUST remain separate from the normal server VersionAdapter. Server compatibility MUST NOT imply TUI compatibility.
