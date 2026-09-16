@@ -20,4 +20,5 @@ export const OPEN_CODE_V1_CAPABILITY_SUPPORT = Object.freeze({
   [CAPABILITIES.subagentDepth]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.workspaceRegistration]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.emulated,
+  [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.native,
 } satisfies CapabilitySupportMap);

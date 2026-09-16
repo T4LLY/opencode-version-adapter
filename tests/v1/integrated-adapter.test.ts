@@ -20,6 +20,7 @@ const allV1Capabilities = [
   CAPABILITIES.subagentDepth,
   CAPABILITIES.workspaceRegistration,
   CAPABILITIES.workspaceCreation,
+  CAPABILITIES.rootSessionCreation,
 ] as const satisfies RequiredCapabilities;
 
 async function assertAllV1MappingsComposeBehindOneServer(): Promise<void> {
@@ -82,6 +83,9 @@ async function assertAllV1MappingsComposeBehindOneServer(): Promise<void> {
       _client: {
         post() { throw new Error("not invoked"); },
         delete() { throw new Error("not invoked"); },
+      },
+      session: {
+        create() { throw new Error("not invoked"); },
       },
     },
     experimental_workspace: {

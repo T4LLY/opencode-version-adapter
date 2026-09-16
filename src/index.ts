@@ -71,6 +71,12 @@ export {
 } from "./contract/workspace-creation.js";
 
 export {
+  type RootSessionCreateRequest,
+  type RootSessionCreator,
+  type RootSessionInfo,
+} from "./contract/root-session-creation.js";
+
+export {
   type HostEventDelivery,
   type HostEventDeliveryContext,
 } from "./contract/host-event-delivery.js";

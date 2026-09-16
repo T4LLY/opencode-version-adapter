@@ -18,6 +18,7 @@ export const CAPABILITIES = Object.freeze({
   subagentDepth: "subagent-depth",
   workspaceRegistration: "workspace-registration",
   workspaceCreation: "workspace-creation",
+  rootSessionCreation: "root-session-creation",
 } as const);
 
 export type CapabilityId = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];

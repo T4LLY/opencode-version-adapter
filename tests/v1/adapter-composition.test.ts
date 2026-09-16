@@ -37,6 +37,7 @@ const support = {
   [CAPABILITIES.subagentDepth]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.workspaceRegistration]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
 } satisfies CapabilitySupportMap;
 
 interface TestContext {
@@ -237,6 +238,7 @@ async function assertIrreversibleWorkspaceRegistrationCommitsLast(): Promise<voi
     ...support,
     [CAPABILITIES.workspaceRegistration]: CAPABILITY_SUPPORT.native,
     [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
+    [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   } satisfies CapabilitySupportMap;
   const events: string[] = [];
   const context: WorkspaceContext = {
@@ -304,6 +306,7 @@ async function assertWorkspaceRegistrationIsSkippedWhenEarlierSetupFails(): Prom
     ...support,
     [CAPABILITIES.workspaceRegistration]: CAPABILITY_SUPPORT.native,
     [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
+    [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   } satisfies CapabilitySupportMap;
   const events: string[] = [];
   const context: WorkspaceContext = {

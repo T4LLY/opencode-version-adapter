@@ -20,11 +20,13 @@ import type {
 } from "./contract/tool-execution.js";
 import type { WorkspaceRegistration } from "./contract/workspace-registration.js";
 import type { WorkspaceCreator } from "./contract/workspace-creation.js";
+import type { RootSessionCreator } from "./contract/root-session-creation.js";
 import {
   createIntegratedV1ServerPlugin,
   type V1IntegratedContext,
 } from "./adapters/v1/integrated-adapter.js";
 import { createV1WorkspaceCreator } from "./adapters/v1/capabilities/workspace-creation.js";
+import { createV1RootSessionCreator } from "./adapters/v1/capabilities/root-session-creation.js";
 import { createIntegratedV2Adapter } from "./adapters/v2/integrated-adapter.js";
 import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./adapters/v2/support.js";
 import { createV2ServerDefinition } from "./adapters/v2/capabilities/server-lifecycle.js";
@@ -50,6 +52,7 @@ export interface OpenCodeServerBindings {
 export interface OpenCodeServerBindingsContext {
   readonly options: unknown;
   readonly workspaceCreation?: WorkspaceCreator;
+  readonly rootSessionCreation?: RootSessionCreator;
 }
 
 export type OpenCodeServerBindingsFactory = (
@@ -99,12 +102,25 @@ export function createOpenCodeServerPlugin(
       )
         ? createV1WorkspaceCreator(v1Context)
         : undefined;
-      if (workspaceCreation !== undefined && options.createBindings === undefined) {
+      const rootSessionCreation = options.requiredCapabilities.includes(
+        CAPABILITIES.rootSessionCreation,
+      )
+        ? createV1RootSessionCreator(v1Context)
+        : undefined;
+      if (
+        (workspaceCreation !== undefined || rootSessionCreation !== undefined) &&
+        options.createBindings === undefined
+      ) {
         throw new AdapterInitializationError(
-          "workspace-creation requires createBindings so the consumer can receive the host controller",
+          "host control capabilities require createBindings so the consumer can receive their controllers",
         );
       }
-      const bindings = resolveBindings(options, hostOptions, workspaceCreation);
+      const bindings = resolveBindings(
+        options,
+        hostOptions,
+        workspaceCreation,
+        rootSessionCreation,
+      );
       const server = createIntegratedV1ServerPlugin({
         requiredCapabilities: options.requiredCapabilities,
         bindings,
@@ -142,11 +158,13 @@ function resolveBindings(
   options: OpenCodeServerPluginOptions,
   hostOptions: unknown,
   workspaceCreation?: WorkspaceCreator,
+  rootSessionCreation?: RootSessionCreator,
 ): OpenCodeServerBindings {
   if (options.createBindings !== undefined) {
     return options.createBindings({
       options: hostOptions,
       ...(workspaceCreation === undefined ? {} : { workspaceCreation }),
+      ...(rootSessionCreation === undefined ? {} : { rootSessionCreation }),
     });
   }
   return options.bindings;

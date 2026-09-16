@@ -52,6 +52,10 @@ import {
   type V1WorkspaceCreationContext,
 } from "./capabilities/workspace-creation.js";
 import {
+  createV1RootSessionCreationCapability,
+  type V1RootSessionCreationContext,
+} from "./capabilities/root-session-creation.js";
+import {
   createV1ChatParamsHook,
   type V1ChatParamsHandler,
   type V1ChatParamsHook,
@@ -84,6 +88,7 @@ export interface V1CapabilityBindings {
 /** Narrow v1 PluginInput subset required by the approved mappings. */
 export type V1IntegratedContext = V1WorkspaceRegistrationContext &
   V1WorkspaceCreationContext &
+  V1RootSessionCreationContext &
   V1DiagnosticContext;
 
 /** Narrow v1 Hooks subset emitted by the integrated server mapping. */
@@ -217,6 +222,12 @@ export function createIntegratedV1ServerPlugin(
   if (required.has(CAPABILITIES.workspaceCreation)) {
     capabilityAdapters.push(
       createV1WorkspaceCreationCapability() as V1CapabilityAdapter<V1IntegratedContext>,
+    );
+  }
+
+  if (required.has(CAPABILITIES.rootSessionCreation)) {
+    capabilityAdapters.push(
+      createV1RootSessionCreationCapability() as V1CapabilityAdapter<V1IntegratedContext>,
     );
   }
 

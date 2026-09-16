@@ -575,6 +575,37 @@ A rejected shared create MUST be failure-atomic at the canonical host Workspace-
 - **THEN** required-capability preflight fails before invoking the consumer binding factory
 - **AND** the consumer does not receive a missing or partial workspace controller
 
+### Requirement: Root Session creation is a separate host-control capability
+
+The `root-session-creation` capability MUST create only a new parentless host Session in an already-existing canonical Workspace supplied by the consumer. It MUST NOT emulate native Task delegation, fork an existing Session, send an initial prompt, choose an Agent/model, create a Workspace, or grant workspace-orchestration authority.
+
+#### Scenario: OpenCode v1 creates a root Session in the requested Workspace
+
+- **GIVEN** OpenCode v1.18.30 exposes generated `client.session.create` and Workspace routing by canonical Workspace id
+- **WHEN** the shared controller is asked to create a root Session for Workspace B
+- **THEN** the v1 mapping SHALL route the create request through Workspace B
+- **AND** SHALL persist Workspace B as the Session `workspaceID`
+- **AND** SHALL omit a parent Session relationship
+- **AND** SHALL return only the stable root Session id and canonical Workspace id required by the consumer
+
+#### Scenario: Host returns the wrong Workspace or a child Session
+
+- **WHEN** the v1 host response identifies a different Workspace or a non-null parent Session
+- **THEN** the shared root Session creation operation fails closed
+- **AND** MUST NOT reinterpret that Session as a valid fork root
+
+#### Scenario: A consumer requires root Session creation from the server entrypoint
+
+- **WHEN** `root-session-creation` is required on a supported generation
+- **THEN** the generation-independent binding factory receives a `RootSessionCreator` for that activation
+- **AND** static bindings without a binding factory fail initialization because they have no generation-independent channel through which to receive that host controller
+
+#### Scenario: Root Session creation is unsupported on the selected generation
+
+- **WHEN** `root-session-creation` is required on a generation classified unsupported
+- **THEN** required-capability preflight fails before invoking the consumer binding factory
+- **AND** the consumer does not receive a partial Session controller
+
 ### Requirement: Workspace adaptation is limited to host registration
 
 The workspace capability MUST adapt only the host registration and lifecycle boundary required to expose a consumer-owned workspace adapter. It MUST NOT absorb backing-workspace implementation behavior from demand-runtime or wasix-isolate.
