@@ -293,11 +293,32 @@ Alternative considered: implement a discovered API first and document it afterwa
 
 Rejected because implementation-first growth encourages accidental API mirroring and makes the code, rather than the intended consumer behavior, become the specification.
 
+### Decision: Group integrated adapter composition by OpenCode domain
+
+Generation `integrated-adapter.ts` modules remain the final composition boundary, but they do not accumulate capability-specific hook construction as the capability inventory grows. Composition helpers are grouped under `integration/` by six stable OpenCode-facing domains: `lifecycle`, `event`, `session`, `tool`, `agent`, and `workspace`.
+
+The domain assignment is semantic rather than hook-name-driven:
+
+| Integration domain | Current shared capabilities |
+| --- | --- |
+| `lifecycle` | `server-lifecycle` |
+| `event` | `host-event-delivery` |
+| `session` | `session-inspection`, `session-agent-model-observation`, `model-request-gate`, `root-session-creation` |
+| `tool` | `custom-tool-registration`, `tool-before-execution`, `successful-tool-completion` |
+| `agent` | `agent-registration`, `agent-permission-rules`, `subagent-depth` |
+| `workspace` | `workspace-creation`, `workspace-registration` |
+
+`integrated-adapter.ts` owns only domain integration merge, established setup ordering, native-hook merge where required, and final generation-adapter creation. `integration/<domain>.ts` owns composition within that domain and delegates detailed semantic translation to existing `capabilities/<capability>.ts` modules.
+
+All six domain files are present for every supported generation, including an empty placeholder when that generation currently supports no capability in the domain. Empty placeholders contain no fabricated support and are not imported into the integrated adapter until evidence-backed support exists. This makes the intended extension boundary visible without weakening fail-closed capability support.
+
+Alternative considered: split integration by native hook names such as `config` or `chat.params`.
+
+Rejected because native hook names are generation-specific transport details and would make the directory structure unstable when OpenCode changes generations while the semantic domain remains the same.
+
 ## Target File Structure
 
-The implementation is organized by OpenCode generation first, then by capability inside each generation. This keeps version-specific APIs physically isolated while preventing a single generation adapter from becoming a catch-all module.
-
-The following is the target structure, not a requirement to create empty files preemptively:
+The implementation is organized by OpenCode generation, then by two distinct layers: one-capability semantic mappings in `capabilities/`, and six stable domain composition modules in `integration/`. This keeps version-specific APIs physically isolated while preventing `integrated-adapter.ts` from becoming a catch-all as capabilities are added.
 
 ```text
 src/
@@ -307,28 +328,43 @@ src/
 ├─ contract/
 │  ├─ plugin.ts
 │  ├─ capabilities.ts
+│  ├─ capability-bindings.ts
 │  ├─ errors.ts
-│  ├─ diagnostics.ts            # create when implementing the specified optional reporter
-│  └─ lifecycle.ts              # create only when required
+│  ├─ diagnostics.ts
+│  └─ lifecycle.ts
 │
 ├─ adapters/
+│  ├─ setup-engine.ts
 │  ├─ v1/
 │  │  ├─ index.ts
 │  │  ├─ adapter.ts
-│  │  ├─ client-shim.ts         # create only when required
-│  │  └─ capabilities/
-│  │     └─ <capability>.ts     # one semantic capability per module
+│  │  ├─ integrated-adapter.ts
+│  │  ├─ capabilities/
+│  │  │  └─ <capability>.ts
+│  │  └─ integration/
+│  │     ├─ lifecycle.ts
+│  │     ├─ event.ts
+│  │     ├─ session.ts
+│  │     ├─ tool.ts
+│  │     ├─ agent.ts
+│  │     └─ workspace.ts
 │  │
 │  └─ v2/
 │     ├─ index.ts
 │     ├─ adapter.ts
-│     ├─ client-shim.ts         # create only when required
-│     └─ capabilities/
-│        └─ <capability>.ts
+│     ├─ integrated-adapter.ts
+│     ├─ capabilities/
+│     │  └─ <capability>.ts
+│     └─ integration/
+│        ├─ lifecycle.ts
+│        ├─ event.ts
+│        ├─ session.ts
+│        ├─ tool.ts
+│        ├─ agent.ts
+│        └─ workspace.ts         # empty while the generation has no supported workspace capability
 │
 └─ internal/
-   ├─ capability-support.ts     # create only when shared runtime support data is required
-   └─ cleanup-stack.ts          # create only when multiple owned cleanup actions exist
+   └─ <shared implementation detail>.ts
 
 tests/
 ├─ contract/
@@ -337,14 +373,16 @@ tests/
 └─ fixtures/
 ```
 
-Rules for creating files:
+Rules for creating and extending files:
 
 - `index.ts` files expose or assemble modules; they do not contain compatibility behavior.
-- `adapter.ts` files coordinate setup and cleanup for one OpenCode generation; they do not own detailed capability conversion logic.
-- `capabilities/<name>.ts` owns the mapping for one shared semantic capability on one OpenCode generation.
-- `client-shim.ts` exists only when a real consumer requires client behavior that cannot be expressed by capability modules alone.
-- Shared files are introduced only after more than one generation genuinely needs the same semantic contract.
-- Empty capability placeholders are not created for APIs that no consumer uses.
+- `adapter.ts` files coordinate generation-level setup/cleanup invariants; they do not own detailed capability conversion logic.
+- `capabilities/<name>.ts` owns the detailed mapping for one shared semantic capability on one OpenCode generation.
+- `integration/<domain>.ts` groups only composition for one of the six fixed domains: `lifecycle`, `event`, `session`, `tool`, `agent`, or `workspace`.
+- `integrated-adapter.ts` merges those domain results, preserves established capability setup ordering, merges native hooks where necessary, and creates the final generation adapter. It must not become the detailed implementation location for a new capability.
+- All six `integration/` domain files exist for each generation. A domain with no supported capability is represented by an empty file; the placeholder does not claim support and is not imported until a real mapping exists.
+- Capability support metadata remains authoritative. File presence never implies that a generation supports a capability.
+- Shared files are introduced only after more than one generation genuinely needs the same semantic contract or setup invariant.
 
 ### Dependency Direction
 
