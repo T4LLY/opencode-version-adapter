@@ -7,6 +7,7 @@ import {
 } from "../../../contract/workspace-creation.js";
 import type { WorkspaceInfo } from "../../../contract/workspace-registration.js";
 import type { V1CapabilityAdapter } from "../adapter.js";
+import { isRecord, unwrapV1ResponseData } from "../host-response.js";
 
 /** Narrow structural subset required from the v1 generated SDK client. */
 export interface V1WorkspaceCreationContext {
@@ -27,9 +28,6 @@ interface V1RawClient {
   }): Promise<unknown>;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object";
-}
 
 function rawClient(context: V1WorkspaceCreationContext): V1RawClient {
   if (!isRecord(context.client)) {
@@ -104,19 +102,6 @@ function toWorkspaceInfo(value: unknown): WorkspaceInfo {
   });
 }
 
-function responseData(
-  value: unknown,
-  operation: "creation" | "removal",
-): unknown {
-  if (!isRecord(value)) return value;
-  if (value.error !== undefined && value.error !== null) {
-    throw new Error(`OpenCode v1 workspace ${operation} failed`, {
-      cause: value.error,
-    });
-  }
-  return "data" in value ? value.data : value;
-}
-
 function createWorkspaceId(): string {
   return `wrk_${globalThis.crypto.randomUUID()}`;
 }
@@ -129,7 +114,7 @@ async function removeWorkspace(
     url: `/experimental/workspace/${encodeURIComponent(workspaceId)}`,
     headers: {},
   });
-  responseData(response, "removal");
+  unwrapV1ResponseData(response, "OpenCode v1 workspace removal failed");
 }
 
 /**
@@ -164,7 +149,9 @@ export function createV1WorkspaceCreator(
           headers: { "Content-Type": "application/json" },
         });
 
-        return toWorkspaceInfo(responseData(response, "creation"));
+        return toWorkspaceInfo(
+          unwrapV1ResponseData(response, "OpenCode v1 workspace creation failed"),
+        );
       } catch (createError) {
         try {
           await removeWorkspace(transport, workspaceId);

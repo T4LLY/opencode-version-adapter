@@ -1,5 +1,6 @@
 import { InvalidHostContextError } from "../../../contract/errors.js";
 import type { SessionInfo, SessionInspector } from "../../../contract/session-inspection.js";
+import { isRecord, unwrapV1ResponseData } from "../host-response.js";
 
 export interface V1SessionInspectionContext {
   readonly client?: {
@@ -9,9 +10,6 @@ export interface V1SessionInspectionContext {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object";
-}
 
 function sessionGet(context: V1SessionInspectionContext) {
   const session = context.client?.session;
@@ -28,14 +26,6 @@ function sessionGet(context: V1SessionInspectionContext) {
   }
   return (options: { readonly path: { readonly id: string } }) =>
     Reflect.apply(get, session, [options]) as Promise<unknown>;
-}
-
-function responseData(value: unknown): unknown {
-  if (!isRecord(value)) return value;
-  if (value.error !== undefined && value.error !== null) {
-    throw new Error("OpenCode v1 Session lookup failed", { cause: value.error });
-  }
-  return "data" in value ? value.data : value;
 }
 
 function toSessionInfo(value: unknown, requestedId: string): SessionInfo {
@@ -68,7 +58,10 @@ export function createV1SessionInspector(
         throw new TypeError("Session id must be a non-empty string");
       }
       return toSessionInfo(
-        responseData(await get({ path: { id: sessionID } })),
+        unwrapV1ResponseData(
+          await get({ path: { id: sessionID } }),
+          "OpenCode v1 Session lookup failed",
+        ),
         sessionID,
       );
     },

@@ -6,6 +6,7 @@ import type {
   RootSessionInfo,
 } from "../../../contract/root-session-creation.js";
 import type { V1CapabilityAdapter } from "../adapter.js";
+import { isRecord, unwrapV1ResponseData } from "../host-response.js";
 
 /** Narrow structural subset of the v1 generated SDK used for Session creation. */
 export interface V1RootSessionCreationContext {
@@ -19,9 +20,6 @@ export interface V1RootSessionCreationContext {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object";
-}
 
 function sessionCreate(context: V1RootSessionCreationContext) {
   const session = context.client?.session;
@@ -40,14 +38,6 @@ function sessionCreate(context: V1RootSessionCreationContext) {
     readonly query: { readonly workspace: string };
     readonly body: { readonly workspaceID: string };
   }) => Reflect.apply(create, session, [options]) as Promise<unknown>;
-}
-
-function responseData(value: unknown): unknown {
-  if (!isRecord(value)) return value;
-  if (value.error !== undefined && value.error !== null) {
-    throw new Error("OpenCode v1 root Session creation failed", { cause: value.error });
-  }
-  return "data" in value ? value.data : value;
 }
 
 function toRootSessionInfo(value: unknown, workspaceId: string): RootSessionInfo {
@@ -81,7 +71,10 @@ export function createV1RootSessionCreator(
         query: { workspace: input.workspaceId },
         body: { workspaceID: input.workspaceId },
       });
-      return toRootSessionInfo(responseData(response), input.workspaceId);
+      return toRootSessionInfo(
+        unwrapV1ResponseData(response, "OpenCode v1 root Session creation failed"),
+        input.workspaceId,
+      );
     },
   };
 }
