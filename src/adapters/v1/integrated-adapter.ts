@@ -1,6 +1,4 @@
-import type { AgentPermissionRulesProvider } from "../../contract/agent-permission.js";
-import type { AgentRegistration } from "../../contract/agent-registration.js";
-import type { CustomToolRegistration } from "../../contract/custom-tool.js";
+import type { SemanticCapabilityBindings } from "../../contract/capability-bindings.js";
 import {
   CAPABILITIES,
   type CapabilityId,
@@ -8,17 +6,6 @@ import {
 } from "../../contract/capabilities.js";
 import type { DiagnosticReporter } from "../../contract/diagnostics.js";
 import type { Cleanup } from "../../contract/lifecycle.js";
-import type { HostEventDelivery } from "../../contract/host-event-delivery.js";
-import type {
-  ModelRequestGate,
-  SessionAgentModelObserver,
-} from "../../contract/model-request.js";
-import type { SubagentDepthRequirement } from "../../contract/subagent-depth.js";
-import type {
-  SuccessfulToolCompletion,
-  ToolBeforeExecution,
-} from "../../contract/tool-execution.js";
-import type { WorkspaceRegistration } from "../../contract/workspace-registration.js";
 import type { V1SessionInspectionContext } from "./capabilities/session-inspection.js";
 import {
   createV1Adapter,
@@ -75,19 +62,7 @@ import {
 import { OPEN_CODE_V1_CAPABILITY_SUPPORT } from "./support.js";
 
 /** Consumer-owned semantic handlers for the approved OpenCode v1 capability set. */
-export interface V1CapabilityBindings {
-  readonly customToolRegistration?: CustomToolRegistration;
-  readonly lifecycleCleanup?: Cleanup;
-  readonly hostEventDelivery?: HostEventDelivery;
-  readonly modelRequestGate?: ModelRequestGate;
-  readonly sessionAgentModelObservation?: SessionAgentModelObserver;
-  readonly toolBeforeExecution?: ToolBeforeExecution;
-  readonly successfulToolCompletion?: SuccessfulToolCompletion;
-  readonly agentRegistration?: AgentRegistration;
-  readonly agentPermissionRules?: AgentPermissionRulesProvider;
-  readonly subagentDepth?: SubagentDepthRequirement;
-  readonly workspaceRegistration?: WorkspaceRegistration;
-}
+export interface V1CapabilityBindings extends SemanticCapabilityBindings {}
 
 /** Narrow v1 PluginInput subset required by the approved mappings. */
 export type V1IntegratedContext = V1WorkspaceRegistrationContext &

@@ -1,0 +1,30 @@
+import type { AgentPermissionRulesProvider } from "./agent-permission.js";
+import type { AgentRegistration } from "./agent-registration.js";
+import type { CustomToolRegistration } from "./custom-tool.js";
+import type { HostEventDelivery } from "./host-event-delivery.js";
+import type { Cleanup } from "./lifecycle.js";
+import type {
+  ModelRequestGate,
+  SessionAgentModelObserver,
+} from "./model-request.js";
+import type { SubagentDepthRequirement } from "./subagent-depth.js";
+import type {
+  SuccessfulToolCompletion,
+  ToolBeforeExecution,
+} from "./tool-execution.js";
+import type { WorkspaceRegistration } from "./workspace-registration.js";
+
+/** Shared semantic binding inventory; generation adapters expose supported subsets. */
+export interface SemanticCapabilityBindings {
+  readonly customToolRegistration?: CustomToolRegistration;
+  readonly lifecycleCleanup?: Cleanup;
+  readonly hostEventDelivery?: HostEventDelivery;
+  readonly modelRequestGate?: ModelRequestGate;
+  readonly sessionAgentModelObservation?: SessionAgentModelObserver;
+  readonly toolBeforeExecution?: ToolBeforeExecution;
+  readonly successfulToolCompletion?: SuccessfulToolCompletion;
+  readonly agentRegistration?: AgentRegistration;
+  readonly agentPermissionRules?: AgentPermissionRulesProvider;
+  readonly subagentDepth?: SubagentDepthRequirement;
+  readonly workspaceRegistration?: WorkspaceRegistration;
+}

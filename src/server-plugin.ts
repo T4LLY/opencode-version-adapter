@@ -1,6 +1,4 @@
-import type { AgentPermissionRulesProvider } from "./contract/agent-permission.js";
-import type { AgentRegistration } from "./contract/agent-registration.js";
-import type { CustomToolRegistration } from "./contract/custom-tool.js";
+import type { SemanticCapabilityBindings } from "./contract/capability-bindings.js";
 import {
   CAPABILITIES,
   assertRequiredCapabilitiesSupported,
@@ -8,18 +6,7 @@ import {
 } from "./contract/capabilities.js";
 import type { DiagnosticReporter } from "./contract/diagnostics.js";
 import { AdapterInitializationError } from "./contract/errors.js";
-import type { HostEventDelivery } from "./contract/host-event-delivery.js";
 import type { Cleanup, MaybePromise } from "./contract/lifecycle.js";
-import type {
-  ModelRequestGate,
-  SessionAgentModelObserver,
-} from "./contract/model-request.js";
-import type { SubagentDepthRequirement } from "./contract/subagent-depth.js";
-import type {
-  SuccessfulToolCompletion,
-  ToolBeforeExecution,
-} from "./contract/tool-execution.js";
-import type { WorkspaceRegistration } from "./contract/workspace-registration.js";
 import type { WorkspaceCreator } from "./contract/workspace-creation.js";
 import type { RootSessionCreator } from "./contract/root-session-creation.js";
 import type { SessionInspector } from "./contract/session-inspection.js";
@@ -39,19 +26,7 @@ import type { V2IntegratedContext } from "./adapters/v2/integrated-adapter.js";
  * Generation-independent semantic bindings accepted by the candidate server
  * entrypoint. A binding is activated only when its capability is required.
  */
-export interface OpenCodeServerBindings {
-  readonly customToolRegistration?: CustomToolRegistration;
-  readonly lifecycleCleanup?: Cleanup;
-  readonly hostEventDelivery?: HostEventDelivery;
-  readonly modelRequestGate?: ModelRequestGate;
-  readonly sessionAgentModelObservation?: SessionAgentModelObserver;
-  readonly toolBeforeExecution?: ToolBeforeExecution;
-  readonly successfulToolCompletion?: SuccessfulToolCompletion;
-  readonly agentRegistration?: AgentRegistration;
-  readonly agentPermissionRules?: AgentPermissionRulesProvider;
-  readonly subagentDepth?: SubagentDepthRequirement;
-  readonly workspaceRegistration?: WorkspaceRegistration;
-}
+export interface OpenCodeServerBindings extends SemanticCapabilityBindings {}
 
 export interface OpenCodeServerBindingsContext {
   readonly options: unknown;
@@ -151,16 +126,7 @@ export function createOpenCodeServerPlugin(
         id: options.id,
         requiredCapabilities: options.requiredCapabilities,
         diagnostics: options.diagnostics,
-        adapter: createIntegratedV2Adapter({
-          lifecycleCleanup: bindings.lifecycleCleanup,
-          hostEventDelivery: bindings.hostEventDelivery,
-          modelRequestGate: bindings.modelRequestGate,
-          sessionAgentModelObservation: bindings.sessionAgentModelObservation,
-          toolBeforeExecution: bindings.toolBeforeExecution,
-          successfulToolCompletion: bindings.successfulToolCompletion,
-          agentRegistration: bindings.agentRegistration,
-          agentPermissionRules: bindings.agentPermissionRules,
-        }),
+        adapter: createIntegratedV2Adapter(bindings),
       });
       return v2.setup(context as V2IntegratedContext);
     },
