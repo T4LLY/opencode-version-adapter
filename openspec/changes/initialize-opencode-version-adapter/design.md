@@ -550,3 +550,18 @@ This locality is an architectural acceptance criterion, not merely a preferred d
 This is a new package, so there is no production migration yet.
 
 Implementation will proceed incrementally from the OpenSpec tasks. Server capability work precedes workspace and TUI work. Consumer repositories migrate only after the relevant shared capabilities are implemented and verified on the pinned OpenCode runtimes.
+
+## Phase 5 OpenCode Boundary Extension
+
+Several consumers still depended directly on OpenCode v1 types for custom-tool registration, tool execution context, Session lookup, before-tool execution identity, or activation ordering. These are OpenCode integration concerns rather than consumer business logic.
+
+The extension therefore adds only four generic pieces:
+
+- asynchronous binding construction;
+- read-only Session inspection;
+- custom-tool registration over a generation-independent scalar argument schema;
+- `tool` and `callID` on the existing before-tool execution identity.
+
+OpenCode v1.18.30 is the verified native baseline for Session inspection and custom-tool registration. OpenCode v2.0.3 remains explicitly unsupported for these two new capabilities until both registration and execution-context semantics are verified from the pinned v2 API. This avoids introducing a compatibility claim merely because a similarly named v2 tool surface exists.
+
+No workspace backend, workspace-fork authority, demand recovery, WASIX execution, or command policy is moved into this package.

@@ -19,6 +19,8 @@ export const CAPABILITIES = Object.freeze({
   workspaceRegistration: "workspace-registration",
   workspaceCreation: "workspace-creation",
   rootSessionCreation: "root-session-creation",
+  sessionInspection: "session-inspection",
+  customToolRegistration: "custom-tool-registration",
 } as const);
 
 export type CapabilityId = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];

@@ -3,6 +3,8 @@ import type { MaybePromise } from "./lifecycle.js";
 /** Minimum shared context required immediately before one host tool executes. */
 export interface ToolBeforeExecutionInput {
   readonly sessionID: string;
+  readonly tool: string;
+  readonly callID: string;
 }
 
 /**

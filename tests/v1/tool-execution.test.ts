@@ -37,8 +37,8 @@ async function assertBeforeToolIsAwaited(): Promise<void> {
     "v1 before-tool mapping must preserve session identity",
   );
   assert(
-    Object.keys(observed).length === 1,
-    "shared before-tool contract must not expose unused native fields",
+    observed.tool === "bash" && observed.callID === "call-1",
+    "shared before-tool contract must preserve tool and call identity",
   );
   assert(!completed, "v1 before-tool hook must await the shared callback");
   assert(release !== undefined, "before-tool callback must have started");

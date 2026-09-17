@@ -679,3 +679,57 @@ The adapter MUST keep generation selection outside consumer business logic, but 
 - **THEN** the chosen packaging/export shape is verified against both supported runtime baselines
 - **AND** consumers do not branch on OpenCode version to select that shape
 - **AND** an unrecognized loader or host context fails explicitly rather than being guessed
+
+### Requirement: Activation binding construction may be asynchronous
+
+A consumer binding factory MAY perform asynchronous consumer-owned initialization before returning generation-independent bindings. The adapter MUST await that factory before committing host registrations that depend on those bindings.
+
+#### Scenario: Consumer recovers owned state before registration
+
+- **WHEN** a consumer binding factory returns a Promise while it recovers its own state
+- **THEN** the selected generation waits for that Promise before installing consumer registrations
+- **AND** the adapter does not absorb the consumer recovery algorithm
+
+### Requirement: Read-only Session inspection is a host control capability
+
+When Session metadata is required across a supported generation boundary, the adapter MAY expose a generation-independent read-only Session inspector. The inspector MUST normalize only stable Session identity/location metadata and MUST NOT become a Session manager.
+
+#### Scenario: OpenCode v1 Session is inspected
+
+- **WHEN** `session-inspection` is required on OpenCode v1.18.30
+- **THEN** the binding factory receives a read-only inspector backed by the native SDK Session lookup
+- **AND** native `workspaceID` is normalized to `workspaceId`
+- **AND** Session creation, mutation, scheduling, and persistence remain outside the capability
+
+#### Scenario: Session inspection is unsupported
+
+- **WHEN** `session-inspection` is required on a generation without a verified equivalent mapping
+- **THEN** capability preflight fails before consumer binding construction
+
+### Requirement: Custom-tool registration is generation adapted without consumer policy
+
+The adapter MAY expose generation-independent custom-tool registration when the host generation provides equivalent registration and execution-context semantics. The shared contract MUST contain only tool description, a generation-independent argument schema, normalized execution context, permission/metadata channels, and result shape. Consumer authorization, workspace orchestration, command semantics, and backend policy MUST remain outside the adapter.
+
+The initial schema contract covers scalar `string`, `number`, and `boolean` arguments, optionality, descriptions, and scalar validation bounds that map directly to the verified host schema system. Richer structural schemas remain outside the contract until their cross-generation mapping is specified.
+
+#### Scenario: OpenCode v1 custom tool is registered
+
+- **WHEN** `custom-tool-registration` is required on OpenCode v1.18.30
+- **THEN** each shared scalar argument is mapped to the native Zod tool schema
+- **AND** execution receives normalized Session/message/agent/path/abort context plus host permission and metadata channels
+- **AND** consumer tool policy remains consumer-owned
+
+#### Scenario: Custom-tool registration is unsupported
+
+- **WHEN** `custom-tool-registration` is required on a generation whose tool registration and execution-context mapping have not both been verified
+- **THEN** capability preflight fails closed before binding construction
+
+### Requirement: Before-tool execution preserves stable execution identity
+
+The shared before-tool callback MUST preserve the host Session id, tool id, and tool-call id when all supported mappings expose them. Generation-specific mutable arguments and unrelated execution metadata remain outside this contract.
+
+#### Scenario: Before-tool callback runs
+
+- **WHEN** a supported generation invokes its before-tool execution hook
+- **THEN** the consumer receives `sessionID`, `tool`, and `callID`
+- **AND** mutable native argument containers are not exposed through that callback

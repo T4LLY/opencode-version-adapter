@@ -94,6 +94,49 @@ async function assertBindingsCanBeCreatedFromHostOptions(): Promise<void> {
 }
 
 
+async function assertAsyncBindingFactoryIsAwaited(): Promise<void> {
+  let released = false;
+  const plugin = createOpenCodeServerPlugin({
+    id: "async-bindings",
+    requiredCapabilities: [CAPABILITIES.serverLifecycle],
+    async createBindings() {
+      await Promise.resolve();
+      released = true;
+      return {};
+    },
+  });
+
+  await plugin.server({});
+  assert(released, "server activation must await asynchronous binding construction");
+}
+
+async function assertSessionInspectorReachesBindingFactory(): Promise<void> {
+  let inspected: unknown;
+  const plugin = createOpenCodeServerPlugin({
+    id: "session-inspection-v1",
+    requiredCapabilities: [CAPABILITIES.sessionInspection],
+    async createBindings({ sessionInspection }) {
+      assert(sessionInspection !== undefined, "v1 binding factory must receive Session inspector");
+      inspected = await sessionInspection.get("session-1");
+      return {};
+    },
+  });
+
+  await plugin.server({
+    client: {
+      session: {
+        async get() {
+          return { data: { id: "session-1", directory: "/work", workspaceID: "workspace-1" } };
+        },
+      },
+    },
+  });
+  assert(
+    inspected !== undefined && Reflect.get(inspected as object, "workspaceId") === "workspace-1",
+    "Session inspector must normalize canonical workspace identity",
+  );
+}
+
 async function assertWorkspaceCreationControllerReachesBindingFactory(): Promise<void> {
   let request: unknown;
   let creator: WorkspaceCreator | undefined;
@@ -306,6 +349,8 @@ async function assertGenerationSupportDifferenceNeedsNoConsumerBranch(): Promise
 void (async () => {
   await assertOneDefaultExportSupportsBothLoaderShapes();
   await assertBindingsCanBeCreatedFromHostOptions();
+  await assertAsyncBindingFactoryIsAwaited();
+  await assertSessionInspectorReachesBindingFactory();
   await assertWorkspaceCreationControllerReachesBindingFactory();
   await assertWorkspaceCreationRequiresBindingFactoryOnV1();
   await assertV2WorkspaceCreationFailsBeforeBindingFactory();

@@ -53,3 +53,11 @@
 
 - [ ] 7.1 Reconcile any implementation discoveries back into the proposal, design, and capability spec; verify no unimplemented behavior is still claimed as supported.
 - [ ] 7.2 Run strict OpenSpec validation and archive the completed change so `version-adaptation` becomes the current source-of-truth spec.
+
+## 8. Migrate direct OpenCode consumer boundaries
+
+- [x] 8.1 Specify and implement asynchronous binding construction without moving consumer initialization into the adapter.
+- [x] 8.2 Add the read-only `session-inspection` capability for the verified v1.18.30 SDK lookup and fail closed on unverified generations.
+- [x] 8.3 Add consumer-neutral custom-tool registration for a generation-independent scalar argument subset and preserve OpenCode v1.18.30 execution context, metadata, permission, and result semantics.
+- [x] 8.4 Preserve tool and call identity in the shared before-tool execution contract for both existing hook mappings.
+- [ ] 8.5 Validate migrated wasix-isolate and demand-runtime consumers without direct `@opencode-ai/plugin` production dependencies.

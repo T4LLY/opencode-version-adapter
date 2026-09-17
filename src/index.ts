@@ -30,6 +30,26 @@ export {
 } from "./contract/capabilities.js";
 
 export {
+  type CustomToolArgument,
+  type CustomToolArguments,
+  type CustomToolAttachment,
+  type CustomToolBooleanArgument,
+  type CustomToolDefinition,
+  type CustomToolExecutionContext,
+  type CustomToolMetadataUpdate,
+  type CustomToolNumberArgument,
+  type CustomToolPermissionRequest,
+  type CustomToolRegistration,
+  type CustomToolResult,
+  type CustomToolStringArgument,
+} from "./contract/custom-tool.js";
+
+export {
+  type SessionInfo,
+  type SessionInspector,
+} from "./contract/session-inspection.js";
+
+export {
   ADAPTER_DIAGNOSTIC_SEVERITY,
   type AdapterDiagnostic,
   type AdapterDiagnosticSeverity,

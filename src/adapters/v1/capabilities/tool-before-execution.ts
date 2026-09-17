@@ -18,14 +18,17 @@ export type V1ToolExecuteBeforeHook = (
 ) => Promise<void>;
 
 /**
- * Map OpenCode v1's awaited before-tool hook to the minimum shared release-point
- * contract. Tool identity and mutable args remain generation-local because the
- * approved FOA consumer requires only the session release point.
+ * Map OpenCode v1's awaited before-tool hook to the shared execution identity.
+ * Mutable arguments remain generation-local.
  */
 export function createV1ToolBeforeExecutionHook(
   beforeToolExecution: ToolBeforeExecution,
 ): V1ToolExecuteBeforeHook {
   return async (input) => {
-    await beforeToolExecution({ sessionID: input.sessionID });
+    await beforeToolExecution({
+      sessionID: input.sessionID,
+      tool: input.tool,
+      callID: input.callID,
+    });
   };
 }

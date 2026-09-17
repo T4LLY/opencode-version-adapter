@@ -1,5 +1,6 @@
 import type { AgentPermissionRulesProvider } from "./contract/agent-permission.js";
 import type { AgentRegistration } from "./contract/agent-registration.js";
+import type { CustomToolRegistration } from "./contract/custom-tool.js";
 import {
   CAPABILITIES,
   assertRequiredCapabilitiesSupported,
@@ -21,12 +22,14 @@ import type {
 import type { WorkspaceRegistration } from "./contract/workspace-registration.js";
 import type { WorkspaceCreator } from "./contract/workspace-creation.js";
 import type { RootSessionCreator } from "./contract/root-session-creation.js";
+import type { SessionInspector } from "./contract/session-inspection.js";
 import {
   createIntegratedV1ServerPlugin,
   type V1IntegratedContext,
 } from "./adapters/v1/integrated-adapter.js";
 import { createV1WorkspaceCreator } from "./adapters/v1/capabilities/workspace-creation.js";
 import { createV1RootSessionCreator } from "./adapters/v1/capabilities/root-session-creation.js";
+import { createV1SessionInspector } from "./adapters/v1/capabilities/session-inspection.js";
 import { createIntegratedV2Adapter } from "./adapters/v2/integrated-adapter.js";
 import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./adapters/v2/support.js";
 import { createV2ServerDefinition } from "./adapters/v2/capabilities/server-lifecycle.js";
@@ -37,6 +40,7 @@ import type { V2IntegratedContext } from "./adapters/v2/integrated-adapter.js";
  * entrypoint. A binding is activated only when its capability is required.
  */
 export interface OpenCodeServerBindings {
+  readonly customToolRegistration?: CustomToolRegistration;
   readonly lifecycleCleanup?: Cleanup;
   readonly hostEventDelivery?: HostEventDelivery;
   readonly modelRequestGate?: ModelRequestGate;
@@ -53,11 +57,12 @@ export interface OpenCodeServerBindingsContext {
   readonly options: unknown;
   readonly workspaceCreation?: WorkspaceCreator;
   readonly rootSessionCreation?: RootSessionCreator;
+  readonly sessionInspection?: SessionInspector;
 }
 
 export type OpenCodeServerBindingsFactory = (
   context: OpenCodeServerBindingsContext,
-) => OpenCodeServerBindings;
+) => MaybePromise<OpenCodeServerBindings>;
 
 interface OpenCodeServerPluginBaseOptions {
   readonly id: string;
@@ -107,19 +112,27 @@ export function createOpenCodeServerPlugin(
       )
         ? createV1RootSessionCreator(v1Context)
         : undefined;
+      const sessionInspection = options.requiredCapabilities.includes(
+        CAPABILITIES.sessionInspection,
+      )
+        ? createV1SessionInspector(v1Context)
+        : undefined;
       if (
-        (workspaceCreation !== undefined || rootSessionCreation !== undefined) &&
+        (workspaceCreation !== undefined ||
+          rootSessionCreation !== undefined ||
+          sessionInspection !== undefined) &&
         options.createBindings === undefined
       ) {
         throw new AdapterInitializationError(
           "host control capabilities require createBindings so the consumer can receive their controllers",
         );
       }
-      const bindings = resolveBindings(
+      const bindings = await resolveBindings(
         options,
         hostOptions,
         workspaceCreation,
         rootSessionCreation,
+        sessionInspection,
       );
       const server = createIntegratedV1ServerPlugin({
         requiredCapabilities: options.requiredCapabilities,
@@ -133,7 +146,7 @@ export function createOpenCodeServerPlugin(
         options.requiredCapabilities,
         OPEN_CODE_V2_CAPABILITY_SUPPORT,
       );
-      const bindings = resolveBindings(options, readV2HostOptions(context));
+      const bindings = await resolveBindings(options, readV2HostOptions(context));
       const v2 = createV2ServerDefinition<V2IntegratedContext>({
         id: options.id,
         requiredCapabilities: options.requiredCapabilities,
@@ -154,17 +167,19 @@ export function createOpenCodeServerPlugin(
   };
 }
 
-function resolveBindings(
+async function resolveBindings(
   options: OpenCodeServerPluginOptions,
   hostOptions: unknown,
   workspaceCreation?: WorkspaceCreator,
   rootSessionCreation?: RootSessionCreator,
-): OpenCodeServerBindings {
+  sessionInspection?: SessionInspector,
+): Promise<OpenCodeServerBindings> {
   if (options.createBindings !== undefined) {
-    return options.createBindings({
+    return await options.createBindings({
       options: hostOptions,
       ...(workspaceCreation === undefined ? {} : { workspaceCreation }),
       ...(rootSessionCreation === undefined ? {} : { rootSessionCreation }),
+      ...(sessionInspection === undefined ? {} : { sessionInspection }),
     });
   }
   return options.bindings;

@@ -1,9 +1,9 @@
 import type { MaybePromise } from "./lifecycle.js";
 
 /**
- * Generation-independent Workspace metadata required by the approved
- * demand-runtime consumer. Fields owned by OpenCode remain opaque to the
- * version adapter beyond preserving this stable shape.
+ * Generation-independent Workspace metadata required by registered workspace
+ * integrations. Fields owned by OpenCode remain opaque to the version adapter
+ * beyond preserving this stable shape.
  */
 export interface WorkspaceInfo {
   readonly id: string;
@@ -15,7 +15,7 @@ export interface WorkspaceInfo {
   readonly projectID: string;
 }
 
-/** The only target form required by the approved demand-runtime consumer. */
+/** Local workspace target form currently required by real consumers. */
 export interface LocalWorkspaceTarget {
   readonly type: "local";
   readonly directory: string;
@@ -38,7 +38,7 @@ export interface WorkspaceCreationContext {
 /**
  * Consumer-owned Workspace lifecycle.
  *
- * OpenCode-generation-specific values that no approved consumer needs (for
+ * OpenCode-generation-specific values that current consumers do not need (for
  * example v1 create-time environment variables) stay out of the shared
  * contract and are absorbed by the generation adapter.
  */
@@ -51,7 +51,7 @@ export interface WorkspaceAdapter {
   target(info: WorkspaceInfo): MaybePromise<LocalWorkspaceTarget>;
 }
 
-/** One exact consumer-owned Workspace type registration. */
+/** One consumer-owned Workspace type registration. */
 export interface WorkspaceRegistration {
   readonly type: string;
   readonly adapter: WorkspaceAdapter;

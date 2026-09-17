@@ -93,8 +93,8 @@ async function assertBeforeMappingIsMinimalAndAwaited(): Promise<void> {
   assert(received !== undefined, "v2 execute.before must invoke the shared callback");
   assert(received.sessionID === "session-v2", "before mapping must preserve session id");
   assert(
-    Object.keys(received).join("|") === "sessionID",
-    "before mapping must not promote v2-only tool, agent, message, call, or input fields",
+    received.tool === "bash" && received.callID === "call-v2",
+    "before mapping must preserve tool and call identity without promoting unrelated v2 fields",
   );
   assert(release !== undefined, "before callback promise must start at the native hook");
   assert(!completed, "v2 execute.before must await the shared release point");

@@ -1,5 +1,6 @@
 import type { AgentPermissionRulesProvider } from "../../contract/agent-permission.js";
 import type { AgentRegistration } from "../../contract/agent-registration.js";
+import type { CustomToolRegistration } from "../../contract/custom-tool.js";
 import {
   CAPABILITIES,
   type CapabilityId,
@@ -18,10 +19,12 @@ import type {
   ToolBeforeExecution,
 } from "../../contract/tool-execution.js";
 import type { WorkspaceRegistration } from "../../contract/workspace-registration.js";
+import type { V1SessionInspectionContext } from "./capabilities/session-inspection.js";
 import {
   createV1Adapter,
   type V1CapabilityAdapter,
 } from "./adapter.js";
+import { createV1CustomToolRegistration, type V1ToolRegistration } from "./capabilities/custom-tool-registration.js";
 import { createV1AgentPermissionRulesHandler } from "./capabilities/agent-permission-rules.js";
 import { createV1AgentRegistrationHandler } from "./capabilities/agent-registration.js";
 import {
@@ -73,6 +76,7 @@ import { OPEN_CODE_V1_CAPABILITY_SUPPORT } from "./support.js";
 
 /** Consumer-owned semantic handlers for the approved OpenCode v1 capability set. */
 export interface V1CapabilityBindings {
+  readonly customToolRegistration?: CustomToolRegistration;
   readonly lifecycleCleanup?: Cleanup;
   readonly hostEventDelivery?: HostEventDelivery;
   readonly modelRequestGate?: ModelRequestGate;
@@ -87,6 +91,7 @@ export interface V1CapabilityBindings {
 
 /** Narrow v1 PluginInput subset required by the approved mappings. */
 export type V1IntegratedContext = V1WorkspaceRegistrationContext &
+  V1SessionInspectionContext &
   V1WorkspaceCreationContext &
   V1RootSessionCreationContext &
   V1DiagnosticContext;
@@ -94,6 +99,7 @@ export type V1IntegratedContext = V1WorkspaceRegistrationContext &
 /** Narrow v1 Hooks subset emitted by the integrated server mapping. */
 export interface V1IntegratedHooks {
   readonly dispose: V1DisposeHook;
+  readonly tool?: V1ToolRegistration;
   readonly event?: V1EventHook;
   readonly "chat.params"?: V1ChatParamsHook;
   readonly "tool.execute.before"?: V1ToolExecuteBeforeHook;
@@ -129,7 +135,20 @@ export function createIntegratedV1ServerPlugin(
     "tool.execute.before"?: V1ToolExecuteBeforeHook;
     "tool.execute.after"?: V1ToolExecuteAfterHook;
     config?: V1ConfigHook;
+    tool?: V1ToolRegistration;
   } = {};
+
+  if (
+    required.has(CAPABILITIES.customToolRegistration) &&
+    options.bindings.customToolRegistration !== undefined
+  ) {
+    capabilityAdapters.push(passiveCapability(CAPABILITIES.customToolRegistration));
+    hooks.tool = createV1CustomToolRegistration(options.bindings.customToolRegistration);
+  }
+
+  if (required.has(CAPABILITIES.sessionInspection)) {
+    capabilityAdapters.push(passiveCapability(CAPABILITIES.sessionInspection));
+  }
 
   if (
     required.has(CAPABILITIES.hostEventDelivery) &&

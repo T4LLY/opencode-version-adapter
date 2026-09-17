@@ -5,8 +5,8 @@ import type { V2CapabilityAdapter } from "../adapter.js";
 import type { V2ToolHookContext } from "../tool-execution.js";
 
 /**
- * Map OpenCode v2.0.3's awaited execute.before hook to the minimum shared
- * release-point contract. Native tool/input/agent details remain v2-local.
+ * Map OpenCode v2.0.3's awaited execute.before hook to the shared execution
+ * identity. Native agent/message/input details remain v2-local.
  */
 export function createV2ToolBeforeExecutionCapability(
   beforeToolExecution: ToolBeforeExecution,
@@ -22,7 +22,11 @@ export function createV2ToolBeforeExecutionCapability(
       }
 
       const registration = await tool.hook("execute.before", async (event) => {
-        await beforeToolExecution({ sessionID: event.sessionID });
+        await beforeToolExecution({
+          sessionID: event.sessionID,
+          tool: event.tool,
+          callID: event.id,
+        });
       });
 
       if (registration === undefined || typeof registration.dispose !== "function") {
