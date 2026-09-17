@@ -1,4 +1,4 @@
-import type { CapabilityId } from "./capabilities.js";
+import type { CapabilityId } from "./capability-id.js";
 
 export const ADAPTER_ERROR_CATEGORY = {
   unsupportedCapability: "unsupported-capability",

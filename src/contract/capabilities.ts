@@ -1,29 +1,8 @@
+import { CAPABILITIES, type CapabilityId } from "./capability-id.js";
 import { UnsupportedCapabilityError } from "./errors.js";
 
-/**
- * Shared semantic capabilities proven by the Phase 0 consumer/runtime survey.
- *
- * These identifiers describe consumer-visible behavior, not OpenCode hook names.
- * TUI and best-effort client logging are intentionally absent from this surface.
- */
-export const CAPABILITIES = Object.freeze({
-  serverLifecycle: "server-lifecycle",
-  hostEventDelivery: "host-event-delivery",
-  modelRequestGate: "model-request-gate",
-  sessionAgentModelObservation: "session-agent-model-observation",
-  toolBeforeExecution: "tool-before-execution",
-  successfulToolCompletion: "successful-tool-completion",
-  agentRegistration: "agent-registration",
-  agentPermissionRules: "agent-permission-rules",
-  subagentDepth: "subagent-depth",
-  workspaceRegistration: "workspace-registration",
-  workspaceCreation: "workspace-creation",
-  rootSessionCreation: "root-session-creation",
-  sessionInspection: "session-inspection",
-  customToolRegistration: "custom-tool-registration",
-} as const);
-
-export type CapabilityId = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
+export { CAPABILITIES };
+export type { CapabilityId };
 
 export const CAPABILITY_SUPPORT = Object.freeze({
   native: "native",
