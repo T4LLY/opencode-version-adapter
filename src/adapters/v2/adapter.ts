@@ -1,23 +1,16 @@
 import {
   CAPABILITIES,
-  assertRequiredCapabilitiesSupported,
-  normalizeRequiredCapabilities,
   type CapabilityId,
   type CapabilitySupportMap,
   type RequiredCapabilities,
 } from "../../contract/capabilities.js";
+import { type DiagnosticReporter } from "../../contract/diagnostics.js";
 import {
-  ADAPTER_DIAGNOSTIC_SEVERITY,
-  reportDiagnostic,
-  type DiagnosticReporter,
-} from "../../contract/diagnostics.js";
-import { AdapterInitializationError } from "../../contract/errors.js";
-import {
-  createAdapterHandle,
   type AdapterHandle,
   type Cleanup,
   type MaybePromise,
 } from "../../contract/lifecycle.js";
+import { createGenerationAdapterSetup } from "../setup-engine.js";
 
 export const OPEN_CODE_V2_GENERATION = "v2" as const;
 
@@ -59,80 +52,23 @@ export interface V2Adapter<Context> {
 export function createV2Adapter<Context>(
   definition: V2AdapterDefinition<Context>,
 ): V2Adapter<Context> {
-  const capabilityAdapters = new Map(
-    definition.capabilityAdapters.map((adapter) => [adapter.capability, adapter]),
-  );
+  const setup = createGenerationAdapterSetup<
+    Context,
+    V2CapabilityAdapter<Context>
+  >({
+    generationLabel: "OpenCode v2",
+    capabilities: definition.capabilities,
+    capabilityAdapters: definition.capabilityAdapters,
+    orderCapabilities,
+    installCapability(adapter, context, diagnostics) {
+      return adapter.install(context, diagnostics);
+    },
+  });
 
   return {
     generation: OPEN_CODE_V2_GENERATION,
     capabilities: definition.capabilities,
-
-    async setup(input): Promise<AdapterHandle> {
-      const { requiredCapabilities, duplicateCapabilities } =
-        normalizeRequiredCapabilities(input.requiredCapabilities);
-
-      for (const capability of duplicateCapabilities) {
-        await reportDiagnostic(input.diagnostics, {
-          severity: ADAPTER_DIAGNOSTIC_SEVERITY.warning,
-          code: "duplicate-required-capability",
-          message: `Duplicate required capability ignored: ${capability}`,
-          capability,
-        });
-      }
-
-      assertRequiredCapabilitiesSupported(
-        requiredCapabilities,
-        definition.capabilities,
-      );
-
-      const missingCapability = requiredCapabilities.find(
-        (capability) => !capabilityAdapters.has(capability),
-      );
-      if (missingCapability !== undefined) {
-        throw new AdapterInitializationError(
-          `OpenCode v2 capability mapping is not installed: ${missingCapability}`,
-        );
-      }
-
-      const cleanups: Cleanup[] = [];
-      const setupOrder = orderCapabilities(requiredCapabilities);
-
-      try {
-        for (const capability of setupOrder) {
-          const adapter = capabilityAdapters.get(capability);
-          if (adapter === undefined) {
-            throw new Error(
-              `OpenCode v2 capability mapping is not installed: ${capability}`,
-            );
-          }
-
-          const cleanup = await adapter.install(
-            input.context,
-            input.diagnostics,
-          );
-          if (cleanup !== undefined) {
-            cleanups.push(cleanup);
-          }
-        }
-      } catch (error) {
-        const rollbackError = await disposeOwnedCleanups(cleanups);
-        const cause =
-          rollbackError === undefined
-            ? error
-            : { setupError: error, rollbackError };
-
-        throw new AdapterInitializationError("OpenCode v2 adapter setup failed", {
-          cause,
-        });
-      }
-
-      return createAdapterHandle(async () => {
-        const cleanupError = await disposeOwnedCleanups(cleanups);
-        if (cleanupError !== undefined) {
-          throw cleanupError;
-        }
-      });
-    },
+    setup,
   };
 }
 
@@ -156,23 +92,4 @@ function orderCapabilities(required: RequiredCapabilities): RequiredCapabilities
     CAPABILITIES.agentPermissionRules,
   );
   return ordered;
-}
-
-async function disposeOwnedCleanups(cleanups: Cleanup[]): Promise<unknown> {
-  let firstError: unknown;
-
-  while (cleanups.length > 0) {
-    const cleanup = cleanups.pop();
-    if (cleanup === undefined) {
-      continue;
-    }
-
-    try {
-      await cleanup();
-    } catch (error) {
-      firstError ??= error;
-    }
-  }
-
-  return firstError;
 }
