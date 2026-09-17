@@ -6,7 +6,7 @@ OpenCode plugin API generations expose different integration contracts, which ot
 
 ## What Changes
 
-- Introduce `opencode-version-adapter` as an OpenCode-specific compatibility boundary.
+- Introduce `@t4lly/opencode-version-adapter` as an OpenCode-specific compatibility boundary.
 - Define compatibility per capability rather than claiming complete support for an OpenCode generation.
 - Require capabilities to be added incrementally from real consumer requirements instead of mirroring the full OpenCode plugin API.
 - Require unsupported mandatory capabilities to fail explicitly rather than degrade silently.
@@ -31,6 +31,6 @@ None.
 
 - Adds the initial OpenSpec project configuration and planning artifacts for the new package.
 - Establishes the compatibility contract that future implementation changes must follow.
-- Does not implement production code in this change.
-- Records the first evidence-backed cross-generation capability classifications without implementing production code.
+- Includes the production compatibility boundary, generation adapters, tests, and package metadata described by this change.
+- Records the first evidence-backed cross-generation capability classifications and keeps unsupported behavior explicit.
 - Future capability requirements will extend the `version-adaptation` specification only when required by real consumers.

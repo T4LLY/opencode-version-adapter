@@ -75,7 +75,7 @@ The adapter MUST provide compatibility only among OpenCode plugin API generation
 #### Scenario: Multi-harness support is desired later
 
 - **WHEN** a future package needs to support OpenCode together with other harnesses
-- **THEN** that package may compose `opencode-version-adapter`
+- **THEN** that package may compose `@t4lly/opencode-version-adapter`
 - **AND** multi-harness behavior is not added to this adapter solely for that purpose
 
 ### Requirement: Lifecycle ownership is explicit and reversible where the host permits reversal
@@ -202,7 +202,7 @@ When a duplicate is detected and a diagnostic reporter is available, the adapter
 
 ### Requirement: Public imports are intentionally bounded
 
-Consumer plugins MUST depend only on documented public exports of `opencode-version-adapter`.
+Consumer plugins MUST depend only on documented public exports of `@t4lly/opencode-version-adapter`.
 
 Internal modules and generation implementation details MUST remain replaceable without requiring consumer changes.
 
@@ -241,12 +241,12 @@ Internal modules and generation implementation details MUST remain replaceable w
 
 ### Requirement: Package root is installable as Node ESM
 
-`opencode-version-adapter` MUST be consumable as an npm package without requiring consumers to execute TypeScript source files directly.
+`@t4lly/opencode-version-adapter` MUST be consumable as an npm package without requiring consumers to execute TypeScript source files directly.
 
 #### Scenario: Consumer installs the package
 
 - **WHEN** the package is built for distribution
-- **THEN** the npm package name is `opencode-version-adapter`
+- **THEN** the npm package name is `@t4lly/opencode-version-adapter`
 - **AND** the package root resolves to compiled ESM JavaScript and TypeScript declarations
 - **AND** runtime dependencies on OpenCode or a TypeScript loader are not required merely to import the package
 

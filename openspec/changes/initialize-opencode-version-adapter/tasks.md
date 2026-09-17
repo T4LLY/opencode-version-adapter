@@ -36,7 +36,7 @@
 - [x] 4.4 Before adding each new capability mapping, review responsibility concentration against `design.md`; split capability mapping, lifecycle ownership, or shim responsibilities before implementation when a module is becoming a catch-all or approaches approximately 600 LOC.
 - [x] 4.5 Specify the optional structured adapter-diagnostic boundary and set semantics for `requiredCapabilities` before changing production code; verify diagnostics are not promoted to a required capability and duplicate declarations are defined as recoverable.
 - [x] 4.6 Implement the public diagnostic reporter contract and integration-boundary delegation; verify missing or failing reporters do not change otherwise-valid setup behavior and no implicit `console` fallback is introduced.
-- [ ] 4.7 Normalize duplicate required-capability ids before support validation, dependency ordering, and installation; emit `duplicate-required-capability` warnings when a reporter is available and add regression coverage proving each distinct capability installs once.
+- [x] 4.7 Normalize duplicate required-capability ids before support validation, dependency ordering, and installation; emit `duplicate-required-capability` warnings when a reporter is available and add regression coverage proving each distinct capability installs once.
 - [x] 4.8 Split generation integration composition into the six documented OpenCode domains (`lifecycle`, `event`, `session`, `tool`, `agent`, `workspace`); keep all six files present per generation, preserve established setup/hook behavior, and leave unsupported domain placeholders empty.
 
 ## 5. Verify real runtime compatibility

@@ -275,7 +275,7 @@ The package root remains the only normal consumer import boundary. In addition t
 
 The server factory deliberately hides v1/v2 native context and hook implementation types at its public boundary. Generation-specific adapters and capability modules remain implementation details and are not exported merely because the factory composes them.
 
-The repository now defines npm package metadata under the unscoped package name `opencode-version-adapter`. Distribution is compiled Node ESM plus declarations from `dist/`; consumers do not execute repository TypeScript directly. The build uses TypeScript only and retains no runtime dependency on OpenCode or third-party packages. Relative TypeScript imports use Node-compatible `.js` specifiers so emitted ESM needs no custom rewrite step.
+The repository now defines npm package metadata under the scoped package name `@t4lly/opencode-version-adapter`. Distribution is compiled Node ESM plus declarations from `dist/`; consumers do not execute repository TypeScript directly. The package has no runtime dependency on OpenCode or a TypeScript loader. It intentionally depends on `zod` for the v1 custom-tool schema mapping required by the `custom-tool-registration` capability. Relative TypeScript imports use Node-compatible `.js` specifiers so emitted ESM needs no custom rewrite step.
 
 ### Decision: Track upstream-derived bridge code explicitly
 
@@ -328,6 +328,7 @@ src/
 ├─ contract/
 │  ├─ plugin.ts
 │  ├─ capabilities.ts
+│  ├─ capability-id.ts
 │  ├─ capability-bindings.ts
 │  ├─ errors.ts
 │  ├─ diagnostics.ts
@@ -339,6 +340,7 @@ src/
 │  │  ├─ index.ts
 │  │  ├─ adapter.ts
 │  │  ├─ integrated-adapter.ts
+│  │  ├─ host-response.ts
 │  │  ├─ capabilities/
 │  │  │  └─ <capability>.ts
 │  │  └─ integration/
@@ -382,7 +384,8 @@ Rules for creating and extending files:
 - `integrated-adapter.ts` merges those domain results, preserves established capability setup ordering, merges native hooks where necessary, and creates the final generation adapter. It must not become the detailed implementation location for a new capability.
 - All six `integration/` domain files exist for each generation. A domain with no supported capability is represented by an empty file; the placeholder does not claim support and is not imported until a real mapping exists.
 - Capability support metadata remains authoritative. File presence never implies that a generation supports a capability.
-- Shared files are introduced only after more than one generation genuinely needs the same semantic contract or setup invariant.
+- Generation-neutral shared files are introduced only after more than one generation genuinely needs the same semantic contract or setup invariant. Generation-local normalization helpers such as v1 `host-response.ts` remain inside that generation.
+- Leaf contract definitions such as `capability-id.ts` may be split out to keep contract dependency direction acyclic without changing the public export surface.
 
 ### Dependency Direction
 
@@ -405,7 +408,7 @@ More precisely:
 
 - `contract/` MUST NOT import from `adapters/`.
 - `adapters/v1/` MUST NOT import from `adapters/v2/`, and vice versa.
-- Capability modules SHOULD NOT call sibling capability modules directly; `adapter.ts` composes them.
+- Capability modules SHOULD NOT call sibling capability modules directly; `integration/<domain>.ts` composes within a domain and `integrated-adapter.ts` performs the generation-level merge.
 - `internal/` MAY provide generation-neutral utilities but MUST NOT contain consumer-specific policy.
 - Consumer packages MUST use the public API rather than importing adapter internals.
 
