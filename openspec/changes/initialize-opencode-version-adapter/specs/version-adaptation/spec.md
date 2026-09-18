@@ -579,18 +579,27 @@ A rejected shared create MUST be failure-atomic at the canonical host Workspace-
 
 The `root-session-creation` capability MUST create only a new parentless host Session in an already-existing canonical Workspace supplied by the consumer. It MUST NOT emulate native Task delegation, fork an existing Session, send an initial prompt, choose an Agent/model, create a Workspace, or grant workspace-orchestration authority.
 
-#### Scenario: OpenCode v1 creates a root Session in the requested Workspace
+#### Scenario: OpenCode v1.18.30 is not a supported root Session host for a fresh Workspace
 
-- **GIVEN** OpenCode v1.18.30 exposes generated `client.session.create` and Workspace routing by canonical Workspace id
+- **GIVEN** OpenCode v1.18.30 exposes generated `client.session.create`, canonical Workspace routing, and a `workspaceID` create field
+- **AND** real fresh-Workspace E2E can hang while the host cold-loads the target Workspace Instance before root Session creation completes
+- **WHEN** a consumer requires `root-session-creation` on OpenCode v1.18.30
+- **THEN** required-capability preflight SHALL classify that capability unsupported
+- **AND** the adapter MUST NOT treat nominal API availability as sufficient support
+- **AND** MUST NOT hide the host limitation behind retry, timeout-as-success, implicit Workspace warming, or an alternate internal host path
+
+#### Scenario: A future supported generation creates a root Session in the requested Workspace
+
+- **GIVEN** a generation is classified supported for `root-session-creation`
 - **WHEN** the shared controller is asked to create a root Session for Workspace B
-- **THEN** the v1 mapping SHALL route the create request through Workspace B
-- **AND** SHALL persist Workspace B as the Session `workspaceID`
+- **THEN** the generation mapping SHALL route the create request through Workspace B
+- **AND** SHALL persist Workspace B as the Session Workspace identity
 - **AND** SHALL omit a parent Session relationship
 - **AND** SHALL return only the stable root Session id and canonical Workspace id required by the consumer
 
 #### Scenario: Host returns the wrong Workspace or a child Session
 
-- **WHEN** the v1 host response identifies a different Workspace or a non-null parent Session
+- **WHEN** a supported generation returns a different Workspace or a non-null parent Session
 - **THEN** the shared root Session creation operation fails closed
 - **AND** MUST NOT reinterpret that Session as a valid fork root
 
