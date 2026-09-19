@@ -63,3 +63,4 @@
 - [x] 8.3 Add consumer-neutral custom-tool registration for a generation-independent scalar argument subset and preserve OpenCode v1.18.30 execution context, metadata, permission, and result semantics.
 - [x] 8.4 Preserve tool and call identity in the shared before-tool execution contract for both existing hook mappings.
 - [ ] 8.5 Validate migrated wasix-isolate and demand-runtime consumers without direct `@opencode-ai/plugin` production dependencies.
+- [x] 8.6 Add direct `session-topology` host control for v1 Session parent/children reads and fail closed on unverified generations.

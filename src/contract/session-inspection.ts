@@ -3,6 +3,7 @@ import type { MaybePromise } from "./lifecycle.js";
 /** Generation-independent Session metadata required by host integrations. */
 export interface SessionInfo {
   readonly id: string;
+  readonly parentID?: string;
   readonly directory?: string;
   readonly workspaceId?: string;
 }

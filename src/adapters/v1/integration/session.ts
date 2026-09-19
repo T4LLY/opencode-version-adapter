@@ -16,6 +16,7 @@ import { createPassiveV1Capability } from "../passive-capability.js";
 
 export interface V1SessionIntegration<Context> {
   readonly sessionInspection?: V1CapabilityAdapter<Context>;
+  readonly sessionTopology?: V1CapabilityAdapter<Context>;
   readonly sessionAgentModelObservation?: V1CapabilityAdapter<Context>;
   readonly modelRequestGate?: V1CapabilityAdapter<Context>;
   readonly rootSessionCreation?: V1CapabilityAdapter<Context>;
@@ -32,6 +33,7 @@ export function createV1SessionIntegration<Context>(
 ): V1SessionIntegration<Context> {
   const integration: {
     sessionInspection?: V1CapabilityAdapter<Context>;
+    sessionTopology?: V1CapabilityAdapter<Context>;
     sessionAgentModelObservation?: V1CapabilityAdapter<Context>;
     modelRequestGate?: V1CapabilityAdapter<Context>;
     rootSessionCreation?: V1CapabilityAdapter<Context>;
@@ -41,6 +43,12 @@ export function createV1SessionIntegration<Context>(
   if (required.has(CAPABILITIES.sessionInspection)) {
     integration.sessionInspection = createPassiveV1Capability(
       CAPABILITIES.sessionInspection,
+    );
+  }
+
+  if (required.has(CAPABILITIES.sessionTopology)) {
+    integration.sessionTopology = createPassiveV1Capability(
+      CAPABILITIES.sessionTopology,
     );
   }
 

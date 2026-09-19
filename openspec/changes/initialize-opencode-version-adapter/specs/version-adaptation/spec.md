@@ -715,6 +715,22 @@ When Session metadata is required across a supported generation boundary, the ad
 - **WHEN** `session-inspection` is required on a generation without a verified equivalent mapping
 - **THEN** capability preflight fails before consumer binding construction
 
+### Requirement: Direct Session topology is a separate read-only host control capability
+
+The adapter MAY expose generation-independent direct Session topology when a supported generation provides both Session lookup and direct-child enumeration. The topology reader MUST preserve the direct `parentID` reported by the host, MUST return only direct children for the requested Session, and MUST NOT create a consumer-owned topology registry.
+
+#### Scenario: OpenCode v1 Session topology is read
+
+- **WHEN** `session-topology` is required on OpenCode v1.18.30
+- **THEN** the binding factory receives a read-only topology reader backed by the native SDK Session lookup and children endpoints
+- **AND** `get(sessionID)` preserves the host `parentID` when present
+- **AND** `children(sessionID)` returns only Sessions whose `parentID` matches the requested Session id
+
+#### Scenario: Session topology is unsupported
+
+- **WHEN** `session-topology` is required on a generation without verified Session lookup and direct-child enumeration
+- **THEN** capability preflight fails before consumer binding construction
+
 ### Requirement: Custom-tool registration is generation adapted without consumer policy
 
 The adapter MAY expose generation-independent custom-tool registration when the host generation provides equivalent registration and execution-context semantics. The shared contract MUST contain only tool description, a generation-independent argument schema, normalized execution context, permission/metadata channels, and result shape. Consumer authorization, workspace orchestration, command semantics, and backend policy MUST remain outside the adapter.

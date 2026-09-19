@@ -49,6 +49,8 @@ export {
   type SessionInspector,
 } from "./contract/session-inspection.js";
 
+export { type SessionTopology } from "./contract/session-topology.js";
+
 export {
   ADAPTER_DIAGNOSTIC_SEVERITY,
   type AdapterDiagnostic,

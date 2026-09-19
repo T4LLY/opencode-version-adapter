@@ -39,6 +39,7 @@ const support = {
   [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.sessionInspection]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.sessionTopology]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.customToolRegistration]: CAPABILITY_SUPPORT.unsupported,
 } satisfies CapabilitySupportMap;
 
@@ -242,6 +243,7 @@ async function assertIrreversibleWorkspaceRegistrationCommitsLast(): Promise<voi
     [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
     [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.sessionInspection]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.sessionTopology]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.customToolRegistration]: CAPABILITY_SUPPORT.unsupported,
   } satisfies CapabilitySupportMap;
   const events: string[] = [];
@@ -312,6 +314,7 @@ async function assertWorkspaceRegistrationIsSkippedWhenEarlierSetupFails(): Prom
     [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
     [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.sessionInspection]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.sessionTopology]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.customToolRegistration]: CAPABILITY_SUPPORT.unsupported,
   } satisfies CapabilitySupportMap;
   const events: string[] = [];

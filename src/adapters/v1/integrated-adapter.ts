@@ -2,6 +2,7 @@ import type { SemanticCapabilityBindings } from "../../contract/capability-bindi
 import type { RequiredCapabilities } from "../../contract/capabilities.js";
 import type { DiagnosticReporter } from "../../contract/diagnostics.js";
 import type { V1SessionInspectionContext } from "./capabilities/session-inspection.js";
+import type { V1SessionTopologyContext } from "./capabilities/session-topology.js";
 import type { V1DisposeHook } from "./capabilities/server-lifecycle.js";
 import { createV1DisposeHook } from "./capabilities/server-lifecycle.js";
 import type { V1WorkspaceRegistrationContext } from "./capabilities/workspace-registration.js";
@@ -29,6 +30,7 @@ export interface V1CapabilityBindings extends SemanticCapabilityBindings {}
 /** Narrow v1 PluginInput subset required by the approved mappings. */
 export type V1IntegratedContext = V1WorkspaceRegistrationContext &
   V1SessionInspectionContext &
+  V1SessionTopologyContext &
   V1WorkspaceCreationContext &
   V1RootSessionCreationContext &
   V1DiagnosticContext;
@@ -95,6 +97,7 @@ export function createIntegratedV1ServerPlugin(
   // workspace registration remains the final commit-like capability.
   pushIfDefined(capabilityAdapters, tool.customToolRegistration);
   pushIfDefined(capabilityAdapters, session.sessionInspection);
+  pushIfDefined(capabilityAdapters, session.sessionTopology);
   pushIfDefined(capabilityAdapters, event.hostEventDelivery);
   pushIfDefined(capabilityAdapters, session.sessionAgentModelObservation);
   pushIfDefined(capabilityAdapters, session.modelRequestGate);

@@ -137,6 +137,40 @@ async function assertSessionInspectorReachesBindingFactory(): Promise<void> {
   );
 }
 
+async function assertSessionTopologyReachesBindingFactory(): Promise<void> {
+  let parentID: string | undefined;
+  let childIDs: readonly string[] = [];
+  const plugin = createOpenCodeServerPlugin({
+    id: "session-topology-v1",
+    requiredCapabilities: [CAPABILITIES.sessionTopology],
+    async createBindings({ sessionTopology }) {
+      assert(sessionTopology !== undefined, "v1 binding factory must receive Session topology");
+      parentID = (await sessionTopology.get("session-child")).parentID;
+      childIDs = (await sessionTopology.children("session-parent")).map((item) => item.id);
+      return {};
+    },
+  });
+
+  await plugin.server({
+    client: {
+      session: {
+        async get() {
+          return { data: { id: "session-child", parentID: "session-parent" } };
+        },
+        async children() {
+          return { data: [{ id: "session-child", parentID: "session-parent" }] };
+        },
+      },
+    },
+  });
+
+  assert(parentID === "session-parent", "Session topology must expose the direct parent");
+  assert(
+    JSON.stringify(childIDs) === JSON.stringify(["session-child"]),
+    "Session topology must expose direct children",
+  );
+}
+
 async function assertWorkspaceCreationControllerReachesBindingFactory(): Promise<void> {
   let request: unknown;
   let creator: WorkspaceCreator | undefined;
@@ -351,6 +385,7 @@ void (async () => {
   await assertBindingsCanBeCreatedFromHostOptions();
   await assertAsyncBindingFactoryIsAwaited();
   await assertSessionInspectorReachesBindingFactory();
+  await assertSessionTopologyReachesBindingFactory();
   await assertWorkspaceCreationControllerReachesBindingFactory();
   await assertWorkspaceCreationRequiresBindingFactoryOnV1();
   await assertV2WorkspaceCreationFailsBeforeBindingFactory();

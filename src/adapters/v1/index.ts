@@ -23,3 +23,8 @@ export {
   createV1WorkspaceCreator,
   type V1WorkspaceCreationContext,
 } from "./capabilities/workspace-creation.js";
+
+export {
+  createV1SessionTopology,
+  type V1SessionTopologyContext,
+} from "./capabilities/session-topology.js";

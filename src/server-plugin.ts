@@ -10,6 +10,7 @@ import type { Cleanup, MaybePromise } from "./contract/lifecycle.js";
 import type { WorkspaceCreator } from "./contract/workspace-creation.js";
 import type { RootSessionCreator } from "./contract/root-session-creation.js";
 import type { SessionInspector } from "./contract/session-inspection.js";
+import type { SessionTopology } from "./contract/session-topology.js";
 import {
   createIntegratedV1ServerPlugin,
   type V1IntegratedContext,
@@ -17,6 +18,7 @@ import {
 import { createV1WorkspaceCreator } from "./adapters/v1/capabilities/workspace-creation.js";
 import { createV1RootSessionCreator } from "./adapters/v1/capabilities/root-session-creation.js";
 import { createV1SessionInspector } from "./adapters/v1/capabilities/session-inspection.js";
+import { createV1SessionTopology } from "./adapters/v1/capabilities/session-topology.js";
 import { createIntegratedV2Adapter } from "./adapters/v2/integrated-adapter.js";
 import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./adapters/v2/support.js";
 import { createV2ServerDefinition } from "./adapters/v2/capabilities/server-lifecycle.js";
@@ -33,6 +35,7 @@ export interface OpenCodeServerBindingsContext {
   readonly workspaceCreation?: WorkspaceCreator;
   readonly rootSessionCreation?: RootSessionCreator;
   readonly sessionInspection?: SessionInspector;
+  readonly sessionTopology?: SessionTopology;
 }
 
 export type OpenCodeServerBindingsFactory = (
@@ -92,10 +95,16 @@ export function createOpenCodeServerPlugin(
       )
         ? createV1SessionInspector(v1Context)
         : undefined;
+      const sessionTopology = options.requiredCapabilities.includes(
+        CAPABILITIES.sessionTopology,
+      )
+        ? createV1SessionTopology(v1Context)
+        : undefined;
       if (
         (workspaceCreation !== undefined ||
           rootSessionCreation !== undefined ||
-          sessionInspection !== undefined) &&
+          sessionInspection !== undefined ||
+          sessionTopology !== undefined) &&
         options.createBindings === undefined
       ) {
         throw new AdapterInitializationError(
@@ -108,6 +117,7 @@ export function createOpenCodeServerPlugin(
         workspaceCreation,
         rootSessionCreation,
         sessionInspection,
+        sessionTopology,
       );
       const server = createIntegratedV1ServerPlugin({
         requiredCapabilities: options.requiredCapabilities,
@@ -139,6 +149,7 @@ async function resolveBindings(
   workspaceCreation?: WorkspaceCreator,
   rootSessionCreation?: RootSessionCreator,
   sessionInspection?: SessionInspector,
+  sessionTopology?: SessionTopology,
 ): Promise<OpenCodeServerBindings> {
   if (options.createBindings !== undefined) {
     return await options.createBindings({
@@ -146,6 +157,7 @@ async function resolveBindings(
       ...(workspaceCreation === undefined ? {} : { workspaceCreation }),
       ...(rootSessionCreation === undefined ? {} : { rootSessionCreation }),
       ...(sessionInspection === undefined ? {} : { sessionInspection }),
+      ...(sessionTopology === undefined ? {} : { sessionTopology }),
     });
   }
   return options.bindings;

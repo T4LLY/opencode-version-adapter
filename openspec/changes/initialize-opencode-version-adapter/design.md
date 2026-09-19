@@ -146,7 +146,7 @@ The following upstream behavior remains application-specific and is not part of 
 
 The Phase 3 composition skeleton is independently implemented from this package's existing shared lifecycle contract and does not copy or substantially adapt upstream source code. Therefore no upstream source block or license notice is embedded in production code at this step. If a later capability substantially adapts an upstream block, that capability module must record the exact source path and `27d3658` provenance and retain the required MIT notice.
 
-At completion of the current v2 server mappings, the generation records one explicit support map for the approved capability inventory: eight capabilities are native, while `subagent-depth`, `workspace-registration`, `workspace-creation`, and `root-session-creation` are unsupported at the pinned v2.0.3 baseline. Unsupported capabilities have no no-op mapping. Required-capability preflight rejects them before consumer binding construction or supported mapping installation. This classification follows the v2.0.3 Promise plugin `Context`, which exposes no workspace registration or host workspace-creation domain, and the pinned v2 config/Agent schemas, which expose no plugin-controllable global subagent-depth field.
+At completion of the current v2 server mappings, the generation records one explicit support map for the approved capability inventory: eight capabilities are native, while `subagent-depth`, `workspace-registration`, `workspace-creation`, `root-session-creation`, `session-inspection`, `session-topology`, and `custom-tool-registration` are unsupported at the pinned v2.0.3 baseline. Unsupported capabilities have no no-op mapping. Required-capability preflight rejects them before consumer binding construction or supported mapping installation. This classification follows the v2.0.3 Promise plugin `Context`, which exposes no workspace registration or host workspace-creation domain, and the pinned v2 config/Agent schemas, which expose no plugin-controllable global subagent-depth field.
 
 The v2 capability implementation remains split by semantic responsibility after the initial mapping set. `adapter.ts` remains composition/lifecycle only and the largest detailed capability module is `agent-registration.ts`; no v2 production module approaches the approximately 600 LOC responsibility guardrail.
 
@@ -303,7 +303,7 @@ The domain assignment is semantic rather than hook-name-driven:
 | --- | --- |
 | `lifecycle` | `server-lifecycle` |
 | `event` | `host-event-delivery` |
-| `session` | `session-inspection`, `session-agent-model-observation`, `model-request-gate`, `root-session-creation` |
+| `session` | `session-inspection`, `session-topology`, `session-agent-model-observation`, `model-request-gate`, `root-session-creation` |
 | `tool` | `custom-tool-registration`, `tool-before-execution`, `successful-tool-completion` |
 | `agent` | `agent-registration`, `agent-permission-rules`, `subagent-depth` |
 | `workspace` | `workspace-creation`, `workspace-registration` |
@@ -596,13 +596,14 @@ Implementation will proceed incrementally from the OpenSpec tasks. Server capabi
 
 Several consumers still depended directly on OpenCode v1 types for custom-tool registration, tool execution context, Session lookup, before-tool execution identity, or activation ordering. These are OpenCode integration concerns rather than consumer business logic.
 
-The extension therefore adds only four generic pieces:
+The extension therefore adds only five generic pieces:
 
 - asynchronous binding construction;
 - read-only Session inspection;
+- read-only direct Session topology;
 - custom-tool registration over a generation-independent scalar argument schema;
 - `tool` and `callID` on the existing before-tool execution identity.
 
-OpenCode v1.18.30 is the verified native baseline for Session inspection and custom-tool registration. OpenCode v2.0.3 remains explicitly unsupported for these two new capabilities until both registration and execution-context semantics are verified from the pinned v2 API. This avoids introducing a compatibility claim merely because a similarly named v2 tool surface exists.
+OpenCode v1.18.30 is the verified native baseline for Session inspection, direct Session topology, and custom-tool registration. OpenCode v2.0.3 remains explicitly unsupported for Session inspection, direct Session topology, and custom-tool registration until equivalent host semantics are verified from the pinned v2 API. This avoids introducing a compatibility claim merely because a similarly named v2 tool surface exists.
 
 No workspace backend, workspace-fork authority, demand recovery, WASIX execution, or command policy is moved into this package.

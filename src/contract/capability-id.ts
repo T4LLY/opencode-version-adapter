@@ -18,6 +18,7 @@ export const CAPABILITIES = Object.freeze({
   workspaceCreation: "workspace-creation",
   rootSessionCreation: "root-session-creation",
   sessionInspection: "session-inspection",
+  sessionTopology: "session-topology",
   customToolRegistration: "custom-tool-registration",
 } as const);
 

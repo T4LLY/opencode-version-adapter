@@ -28,18 +28,23 @@ function sessionGet(context: V1SessionInspectionContext) {
     Reflect.apply(get, session, [options]) as Promise<unknown>;
 }
 
-function toSessionInfo(value: unknown, requestedId: string): SessionInfo {
+export function toV1SessionInfo(value: unknown, requestedId?: string): SessionInfo {
   if (!isRecord(value)) {
     throw new TypeError("OpenCode v1 Session lookup response is not an object");
   }
   const id = value.id;
-  if (typeof id !== "string" || id.trim() === "" || id !== requestedId) {
+  if (typeof id !== "string" || id.trim() === "") {
+    throw new TypeError("OpenCode v1 Session lookup response has invalid id");
+  }
+  if (requestedId !== undefined && id !== requestedId) {
     throw new TypeError("OpenCode v1 Session lookup response has unexpected id");
   }
+  const parentID = value.parentID;
   const directory = value.directory;
   const workspaceID = value.workspaceID;
   return Object.freeze({
     id,
+    ...(typeof parentID === "string" && parentID.trim() !== "" ? { parentID } : {}),
     ...(typeof directory === "string" && directory.trim() !== "" ? { directory } : {}),
     ...(typeof workspaceID === "string" && workspaceID.trim() !== ""
       ? { workspaceId: workspaceID }
@@ -57,7 +62,7 @@ export function createV1SessionInspector(
       if (typeof sessionID !== "string" || sessionID.trim() === "") {
         throw new TypeError("Session id must be a non-empty string");
       }
-      return toSessionInfo(
+      return toV1SessionInfo(
         unwrapV1ResponseData(
           await get({ path: { id: sessionID } }),
           "OpenCode v1 Session lookup failed",
