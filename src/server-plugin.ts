@@ -11,6 +11,7 @@ import type { WorkspaceCreator } from "./contract/workspace-creation.js";
 import type { RootSessionCreator } from "./contract/root-session-creation.js";
 import type { SessionInspector } from "./contract/session-inspection.js";
 import type { SessionTopology } from "./contract/session-topology.js";
+import type { SessionNotificationDelivery } from "./contract/session-notification-delivery.js";
 import {
   createIntegratedV1ServerPlugin,
   type V1IntegratedContext,
@@ -19,10 +20,12 @@ import { createV1WorkspaceCreator } from "./adapters/v1/capabilities/workspace-c
 import { createV1RootSessionCreator } from "./adapters/v1/capabilities/root-session-creation.js";
 import { createV1SessionInspector } from "./adapters/v1/capabilities/session-inspection.js";
 import { createV1SessionTopology } from "./adapters/v1/capabilities/session-topology.js";
+import { createV1SessionNotificationDelivery } from "./adapters/v1/capabilities/session-notification-delivery.js";
 import { createIntegratedV2Adapter } from "./adapters/v2/integrated-adapter.js";
 import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./adapters/v2/support.js";
 import { createV2ServerDefinition } from "./adapters/v2/capabilities/server-lifecycle.js";
 import type { V2IntegratedContext } from "./adapters/v2/integrated-adapter.js";
+import { createV2SessionNotificationDelivery } from "./adapters/v2/capabilities/session-notification-delivery.js";
 
 /**
  * Generation-independent semantic bindings accepted by the candidate server
@@ -36,6 +39,7 @@ export interface OpenCodeServerBindingsContext {
   readonly rootSessionCreation?: RootSessionCreator;
   readonly sessionInspection?: SessionInspector;
   readonly sessionTopology?: SessionTopology;
+  readonly sessionNotificationDelivery?: SessionNotificationDelivery;
 }
 
 export type OpenCodeServerBindingsFactory = (
@@ -100,11 +104,17 @@ export function createOpenCodeServerPlugin(
       )
         ? createV1SessionTopology(v1Context)
         : undefined;
+      const sessionNotificationDelivery = options.requiredCapabilities.includes(
+        CAPABILITIES.sessionNotificationDelivery,
+      )
+        ? createV1SessionNotificationDelivery(v1Context)
+        : undefined;
       if (
         (workspaceCreation !== undefined ||
           rootSessionCreation !== undefined ||
           sessionInspection !== undefined ||
-          sessionTopology !== undefined) &&
+          sessionTopology !== undefined ||
+          sessionNotificationDelivery !== undefined) &&
         options.createBindings === undefined
       ) {
         throw new AdapterInitializationError(
@@ -118,6 +128,7 @@ export function createOpenCodeServerPlugin(
         rootSessionCreation,
         sessionInspection,
         sessionTopology,
+        sessionNotificationDelivery,
       );
       const server = createIntegratedV1ServerPlugin({
         requiredCapabilities: options.requiredCapabilities,
@@ -131,14 +142,36 @@ export function createOpenCodeServerPlugin(
         options.requiredCapabilities,
         OPEN_CODE_V2_CAPABILITY_SUPPORT,
       );
-      const bindings = await resolveBindings(options, readV2HostOptions(context));
+      const v2Context = context as V2IntegratedContext;
+      const sessionNotificationDelivery = options.requiredCapabilities.includes(
+        CAPABILITIES.sessionNotificationDelivery,
+      )
+        ? createV2SessionNotificationDelivery(v2Context)
+        : undefined;
+      if (
+        sessionNotificationDelivery !== undefined &&
+        options.createBindings === undefined
+      ) {
+        throw new AdapterInitializationError(
+          "host control capabilities require createBindings so the consumer can receive their controllers",
+        );
+      }
+      const bindings = await resolveBindings(
+        options,
+        readV2HostOptions(context),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        sessionNotificationDelivery,
+      );
       const v2 = createV2ServerDefinition<V2IntegratedContext>({
         id: options.id,
         requiredCapabilities: options.requiredCapabilities,
         diagnostics: options.diagnostics,
         adapter: createIntegratedV2Adapter(bindings),
       });
-      return v2.setup(context as V2IntegratedContext);
+      return v2.setup(v2Context);
     },
   };
 }
@@ -150,6 +183,7 @@ async function resolveBindings(
   rootSessionCreation?: RootSessionCreator,
   sessionInspection?: SessionInspector,
   sessionTopology?: SessionTopology,
+  sessionNotificationDelivery?: SessionNotificationDelivery,
 ): Promise<OpenCodeServerBindings> {
   if (options.createBindings !== undefined) {
     return await options.createBindings({
@@ -158,6 +192,9 @@ async function resolveBindings(
       ...(rootSessionCreation === undefined ? {} : { rootSessionCreation }),
       ...(sessionInspection === undefined ? {} : { sessionInspection }),
       ...(sessionTopology === undefined ? {} : { sessionTopology }),
+      ...(sessionNotificationDelivery === undefined
+        ? {}
+        : { sessionNotificationDelivery }),
     });
   }
   return options.bindings;

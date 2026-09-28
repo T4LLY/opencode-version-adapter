@@ -43,6 +43,17 @@ export {
   type V2SessionModelIdentityInput,
 } from "./session-model.js";
 
+export {
+  createV2CustomToolRegistrationCapability,
+  type V2CustomToolContent,
+  type V2CustomToolContext,
+  type V2CustomToolRegistrationContext,
+  type V2CustomToolResult,
+  type V2ToolEditor,
+  type V2ToolInfo,
+  type V2ToolTransformRegistration,
+} from "./capabilities/custom-tool-registration.js";
+
 export { createV2ToolBeforeExecutionCapability } from "./capabilities/tool-before-execution.js";
 
 export { createV2SuccessfulToolCompletionCapability } from "./capabilities/successful-tool-completion.js";
@@ -75,6 +86,12 @@ export {
 } from "./agent-domain.js";
 
 export { unwrapV2AgentListResult } from "./agent-list.js";
+
+export {
+  createV2SessionNotificationDelivery,
+  createV2SessionNotificationDeliveryCapability,
+  type V2SessionNotificationContext,
+} from "./capabilities/session-notification-delivery.js";
 
 export {
   createV2AgentPermissionRulesCapability,

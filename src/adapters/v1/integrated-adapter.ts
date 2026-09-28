@@ -8,6 +8,7 @@ import { createV1DisposeHook } from "./capabilities/server-lifecycle.js";
 import type { V1WorkspaceRegistrationContext } from "./capabilities/workspace-registration.js";
 import type { V1WorkspaceCreationContext } from "./capabilities/workspace-creation.js";
 import type { V1RootSessionCreationContext } from "./capabilities/root-session-creation.js";
+import type { V1SessionNotificationContext } from "./capabilities/session-notification-delivery.js";
 import { createV1Adapter, type V1CapabilityAdapter } from "./adapter.js";
 import type { V1ToolRegistration } from "./capabilities/custom-tool-registration.js";
 import type { V1EventHook } from "./capabilities/host-event-delivery.js";
@@ -33,6 +34,7 @@ export type V1IntegratedContext = V1WorkspaceRegistrationContext &
   V1SessionTopologyContext &
   V1WorkspaceCreationContext &
   V1RootSessionCreationContext &
+  V1SessionNotificationContext &
   V1DiagnosticContext;
 
 /** Narrow v1 Hooks subset emitted by the integrated server mapping. */
@@ -108,6 +110,7 @@ export function createIntegratedV1ServerPlugin(
   pushIfDefined(capabilityAdapters, agent.subagentDepth);
   pushIfDefined(capabilityAdapters, workspace.workspaceCreation);
   pushIfDefined(capabilityAdapters, session.rootSessionCreation);
+  pushIfDefined(capabilityAdapters, session.sessionNotificationDelivery);
   pushIfDefined(capabilityAdapters, workspace.workspaceRegistration);
 
   const hooks: {

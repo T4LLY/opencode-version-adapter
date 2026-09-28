@@ -32,6 +32,7 @@ const support = {
   [CAPABILITIES.sessionInspection]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.sessionTopology]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.customToolRegistration]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.sessionNotificationDelivery]: CAPABILITY_SUPPORT.unsupported,
 } satisfies CapabilitySupportMap;
 
 runCapabilityConformanceSuite({

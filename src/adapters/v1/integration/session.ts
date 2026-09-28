@@ -6,6 +6,7 @@ import {
 import type { V1CapabilityAdapter } from "../adapter.js";
 import { createV1ModelRequestGateHandler } from "../capabilities/model-request-gate.js";
 import { createV1RootSessionCreationCapability } from "../capabilities/root-session-creation.js";
+import { createV1SessionNotificationDeliveryCapability } from "../capabilities/session-notification-delivery.js";
 import { createV1SessionAgentModelObservationHandler } from "../capabilities/session-agent-model-observation.js";
 import {
   createV1ChatParamsHook,
@@ -20,6 +21,7 @@ export interface V1SessionIntegration<Context> {
   readonly sessionAgentModelObservation?: V1CapabilityAdapter<Context>;
   readonly modelRequestGate?: V1CapabilityAdapter<Context>;
   readonly rootSessionCreation?: V1CapabilityAdapter<Context>;
+  readonly sessionNotificationDelivery?: V1CapabilityAdapter<Context>;
   readonly chatParams?: V1ChatParamsHook;
 }
 
@@ -37,6 +39,7 @@ export function createV1SessionIntegration<Context>(
     sessionAgentModelObservation?: V1CapabilityAdapter<Context>;
     modelRequestGate?: V1CapabilityAdapter<Context>;
     rootSessionCreation?: V1CapabilityAdapter<Context>;
+    sessionNotificationDelivery?: V1CapabilityAdapter<Context>;
     chatParams?: V1ChatParamsHook;
   } = {};
 
@@ -84,6 +87,11 @@ export function createV1SessionIntegration<Context>(
   if (required.has(CAPABILITIES.rootSessionCreation)) {
     integration.rootSessionCreation =
       createV1RootSessionCreationCapability() as V1CapabilityAdapter<Context>;
+  }
+
+  if (required.has(CAPABILITIES.sessionNotificationDelivery)) {
+    integration.sessionNotificationDelivery =
+      createV1SessionNotificationDeliveryCapability() as V1CapabilityAdapter<Context>;
   }
 
   return integration;

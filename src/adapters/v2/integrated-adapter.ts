@@ -8,6 +8,8 @@ import { createV2LifecycleIntegration } from "./integration/lifecycle.js";
 import { createV2SessionIntegration } from "./integration/session.js";
 import { createV2ToolIntegration } from "./integration/tool.js";
 import type { V2SessionHookContext } from "./session-model.js";
+import type { V2SessionNotificationContext } from "./capabilities/session-notification-delivery.js";
+import type { V2CustomToolRegistrationContext } from "./capabilities/custom-tool-registration.js";
 import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./support.js";
 import type { V2ToolHookContext } from "./tool-execution.js";
 
@@ -15,11 +17,12 @@ import type { V2ToolHookContext } from "./tool-execution.js";
  * Narrow structural host context required by the approved OpenCode v2 mappings.
  * No consumer policy or full Promise-plugin Context type crosses this boundary.
  */
-export interface V2IntegratedContext
-  extends V2HostEventContext,
-    V2SessionHookContext,
-    V2ToolHookContext,
-    V2AgentContext {}
+export type V2IntegratedContext = V2HostEventContext &
+  V2SessionHookContext &
+  V2SessionNotificationContext &
+  V2ToolHookContext &
+  V2CustomToolRegistrationContext &
+  V2AgentContext;
 
 /**
  * Consumer-owned semantic handlers for the supported v2 capabilities.
@@ -33,6 +36,7 @@ type V2CapabilityBindingKey =
   | "hostEventDelivery"
   | "modelRequestGate"
   | "sessionAgentModelObservation"
+  | "customToolRegistration"
   | "toolBeforeExecution"
   | "successfulToolCompletion"
   | "agentRegistration"

@@ -331,6 +331,131 @@ async function assertV2RootSessionCreationFailsBeforeBindingFactory(): Promise<v
   assert(factoryCalls === 0, "unsupported v2 capability must fail before binding construction");
 }
 
+async function assertV2CustomToolRegistrationRunsThroughServerFactory(): Promise<void> {
+  let addedName: string | undefined;
+  let disposeCalls = 0;
+  const plugin = createOpenCodeServerPlugin({
+    id: "custom-tool-v2",
+    requiredCapabilities: [CAPABILITIES.customToolRegistration],
+    bindings: {
+      customToolRegistration: {
+        ping: {
+          description: "ping",
+          args: { value: { type: "string", minLength: 1 } },
+          async execute(args) {
+            return String(args.value);
+          },
+        },
+      },
+    },
+  });
+
+  const cleanup = await plugin.setup({
+    tool: {
+      async transform(callback: (editor: { add(tool: { name: string }): void }) => void) {
+        callback({
+          add(tool) {
+            addedName = tool.name;
+          },
+        });
+        return {
+          dispose() {
+            disposeCalls += 1;
+          },
+        };
+      },
+    },
+  });
+
+  assert(addedName === "ping", "v2 server factory must install shared custom tools through tool.transform");
+  await cleanup?.();
+  assert(disposeCalls === 1, "v2 server cleanup must dispose the custom-tool transform");
+}
+
+async function assertSessionNotificationDeliveryReachesBindingFactory(): Promise<void> {
+  const v1Calls: unknown[] = [];
+  const v1Plugin = createOpenCodeServerPlugin({
+    id: "session-notification-v1",
+    requiredCapabilities: [CAPABILITIES.sessionNotificationDelivery],
+    async createBindings({ sessionNotificationDelivery }) {
+      assert(sessionNotificationDelivery !== undefined, "v1 binding factory must receive Session notification delivery");
+      assert(sessionNotificationDelivery.busySteer === "best-effort", "v1 busy steer must expose its upstream limitation");
+      assert(sessionNotificationDelivery.queue === undefined, "v1 must not fabricate queue delivery");
+      await sessionNotificationDelivery.steer({ sessionID: "session-v1", text: "complete" });
+      return {};
+    },
+  });
+  await v1Plugin.server({
+    client: {
+      session: {
+        async promptAsync(input: unknown) {
+          v1Calls.push(input);
+          return { data: undefined };
+        },
+      },
+    },
+  });
+  assert(v1Calls.length === 1, "v1 controller supplied to createBindings must remain usable");
+
+  const v2Calls: unknown[] = [];
+  const v2Plugin = createOpenCodeServerPlugin({
+    id: "session-notification-v2",
+    requiredCapabilities: [CAPABILITIES.sessionNotificationDelivery],
+    async createBindings({ sessionNotificationDelivery }) {
+      assert(sessionNotificationDelivery !== undefined, "v2 binding factory must receive Session notification delivery");
+      assert(sessionNotificationDelivery.busySteer === "guaranteed", "v2 busy steer must expose native inbox semantics");
+      assert(sessionNotificationDelivery.queue !== undefined, "v2 must expose native queue delivery");
+      await sessionNotificationDelivery.steer({ sessionID: "session-v2", text: "steer" });
+      await sessionNotificationDelivery.queue?.({ sessionID: "session-v2", text: "queue" });
+      return {};
+    },
+  });
+  await v2Plugin.setup({
+    session: {
+      async synthetic(input: unknown) {
+        v2Calls.push(input);
+      },
+    },
+  });
+  assert(v2Calls.length === 2, "v2 controller supplied to createBindings must support steer and queue");
+}
+
+async function assertSessionNotificationDeliveryRequiresBindingFactory(): Promise<void> {
+  const plugin = createOpenCodeServerPlugin({
+    id: "session-notification-static-bindings",
+    requiredCapabilities: [CAPABILITIES.sessionNotificationDelivery],
+    bindings: {},
+  });
+
+  let v1Error: unknown;
+  try {
+    await plugin.server({
+      client: {
+        session: {
+          async promptAsync() {
+            return { data: undefined };
+          },
+        },
+      },
+    });
+  } catch (caught) {
+    v1Error = caught;
+  }
+  assert(v1Error instanceof AdapterInitializationError, "v1 Session notification delivery must require createBindings");
+
+  let v2Error: unknown;
+  try {
+    await plugin.setup({
+      session: {
+        async synthetic() {},
+      },
+    });
+  } catch (caught) {
+    v2Error = caught;
+  }
+  assert(v2Error instanceof AdapterInitializationError, "v2 Session notification delivery must require createBindings");
+}
+
 async function assertGenerationSupportDifferenceNeedsNoConsumerBranch(): Promise<void> {
   let registered = false;
   const plugin = createOpenCodeServerPlugin({
@@ -391,5 +516,8 @@ void (async () => {
   await assertV2WorkspaceCreationFailsBeforeBindingFactory();
   await assertRootSessionCreationControllerReachesBindingFactory();
   await assertV2RootSessionCreationFailsBeforeBindingFactory();
+  await assertV2CustomToolRegistrationRunsThroughServerFactory();
+  await assertSessionNotificationDeliveryReachesBindingFactory();
+  await assertSessionNotificationDeliveryRequiresBindingFactory();
   await assertGenerationSupportDifferenceNeedsNoConsumerBranch();
 })();

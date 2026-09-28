@@ -45,6 +45,8 @@ The capability names below describe semantic responsibilities discovered in Phas
 | --- | --- | --- | --- | --- |
 | server plugin setup and disposal | FOA, feed, skill-usage | native: v1 server module plus `dispose` hook | native: v2 `setup` returns cleanup | shared lifecycle capability |
 | host event delivery | FOA, feed, skill-usage | native: `event` hook receives host events | native: event subscription domain | shared delivery capability; consumer event ontology stays outside |
+| custom-tool registration | demand-runtime, async-watch | native: v1 `tool` hook map with Zod schemas and execution context | native: v2.0.3 replayable `tool.transform()` with `ToolEditor.add()` | shared registration capability; v2 lacks v1 permission/metadata mutation helpers, which remain optional in the normalized context |
+| model-visible Session notification delivery | async-watch | native `session.promptAsync`; idle wake works but delivery arriving while already busy has an upstream wake race, so busy steer is explicitly best-effort and queue is unavailable | native `session.synthetic()` through the durable inbox; steer is safe-boundary delivery and queue is native | shared host controller with explicit busy-steer reliability and optional queue method |
 | blocking model-request gate | FOA | native: awaited `chat.params` during LLM request preparation | native: awaited `session.model.request` before transport request construction completes | separate shared capability |
 | session agent/model observation | feed, skill-usage | native: `chat.params` carries session, agent, model | native: v2 session request/context hooks expose session, agent, and model | separate shared capability; do not merge with blocking gate |
 | before-tool execution notification | FOA | native: awaited immediately before tool execution | native: awaited `tool.execute.before` | shared capability |
@@ -275,7 +277,7 @@ The package root remains the only normal consumer import boundary. In addition t
 
 The server factory deliberately hides v1/v2 native context and hook implementation types at its public boundary. Generation-specific adapters and capability modules remain implementation details and are not exported merely because the factory composes them.
 
-The repository now defines npm package metadata under the scoped package name `@t4lly/opencode-version-adapter`. Distribution is compiled Node ESM plus declarations from `dist/`; consumers do not execute repository TypeScript directly. The package has no runtime dependency on OpenCode or a TypeScript loader. It intentionally depends on `zod` for the v1 custom-tool schema mapping required by the `custom-tool-registration` capability. Relative TypeScript imports use Node-compatible `.js` specifiers so emitted ESM needs no custom rewrite step.
+The repository now defines npm package metadata under the scoped package name `@t4lly/opencode-version-adapter`. Distribution is compiled Node ESM plus declarations from `dist/`; consumers do not execute repository TypeScript directly. The package has no runtime dependency on OpenCode or a TypeScript loader. It intentionally depends on `zod` for the shared scalar custom-tool schema mapping used by both generation adapters. Relative TypeScript imports use Node-compatible `.js` specifiers so emitted ESM needs no custom rewrite step.
 
 ### Decision: Track upstream-derived bridge code explicitly
 

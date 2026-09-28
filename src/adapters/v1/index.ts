@@ -28,3 +28,9 @@ export {
   createV1SessionTopology,
   type V1SessionTopologyContext,
 } from "./capabilities/session-topology.js";
+
+export {
+  createV1SessionNotificationDelivery,
+  createV1SessionNotificationDeliveryCapability,
+  type V1SessionNotificationContext,
+} from "./capabilities/session-notification-delivery.js";

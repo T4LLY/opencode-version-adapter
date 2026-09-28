@@ -20,6 +20,7 @@ export const CAPABILITIES = Object.freeze({
   sessionInspection: "session-inspection",
   sessionTopology: "session-topology",
   customToolRegistration: "custom-tool-registration",
+  sessionNotificationDelivery: "session-notification-delivery",
 } as const);
 
 export type CapabilityId = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];

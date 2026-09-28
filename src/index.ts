@@ -104,6 +104,13 @@ export {
 } from "./contract/host-event-delivery.js";
 
 export {
+  SESSION_NOTIFICATION_BUSY_STEER,
+  type SessionNotificationBusySteer,
+  type SessionNotificationDelivery,
+  type SessionNotificationInput,
+} from "./contract/session-notification-delivery.js";
+
+export {
   createAdapterHandle,
   type AdapterHandle,
   type Cleanup,

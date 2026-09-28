@@ -4,7 +4,7 @@ Personal compatibility package for integrating multiple OpenCode generations beh
 
 This package is primarily maintained for personal use.
 
-It currently focuses on normalizing selected OpenCode v1 and v2 behaviors so consumers do not need to depend directly on generation-specific APIs.
+It currently focuses on normalizing selected OpenCode v1 and v2 behaviors so consumers do not need to depend directly on generation-specific APIs. Version 0.3.1 adds OpenCode v2 custom-tool registration and model-visible Session notification delivery for asynchronous consumer workflows.
 
 **This project is not built by the OpenCode team and is not affiliated with OpenCode.**
 

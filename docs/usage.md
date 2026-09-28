@@ -64,6 +64,14 @@ When a callback receives an `AbortSignal`:
 
 Cancellation is cooperative. The adapter can signal cancellation but cannot forcibly terminate arbitrary consumer code that ignores the signal.
 
+## Session notification delivery
+
+Consumers that require model-visible asynchronous completion delivery should request `CAPABILITIES.sessionNotificationDelivery` and use `createBindings` to receive `sessionNotificationDelivery`.
+
+`steer()` exists on both supported generations. OpenCode v2.0.3 uses the durable Session inbox and reports `busySteer === "guaranteed"`. OpenCode v1.18.30 maps steering to `session.promptAsync`; it wakes an idle Session, but upstream busy-Session wake timing is not reliable, so the controller reports `busySteer === "best-effort"`. Treat that as a known v1 host limitation rather than assuming v2 semantics.
+
+`queue()` is present only when the active generation exposes verified queue admission. At the pinned baseline this means v2.0.3. Do not emulate missing queue semantics by silently treating them as steer.
+
 ## Observation and admission control
 
 `sessionAgentModelObservation` observes an attempted model-request identity at the adapter boundary. It does not mean that the request passed admission control or reached the provider.

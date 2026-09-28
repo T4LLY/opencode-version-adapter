@@ -64,3 +64,4 @@
 - [x] 8.4 Preserve tool and call identity in the shared before-tool execution contract for both existing hook mappings.
 - [ ] 8.5 Validate migrated wasix-isolate and demand-runtime consumers without direct `@opencode-ai/plugin` production dependencies.
 - [x] 8.6 Add direct `session-topology` host control for v1 Session parent/children reads and fail closed on unverified generations.
+- [x] 8.7 Add the async-watch-required v2 custom-tool mapping and `session-notification-delivery` host controller; preserve the known v1 busy-steer wake race explicitly, expose v2 durable steer/queue, and keep queue absent where no equivalent host primitive exists.

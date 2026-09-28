@@ -744,10 +744,44 @@ The initial schema contract covers scalar `string`, `number`, and `boolean` argu
 - **AND** execution receives normalized Session/message/agent/path/abort context plus host permission and metadata channels
 - **AND** consumer tool policy remains consumer-owned
 
+#### Scenario: OpenCode v2 custom tool is registered
+
+- **WHEN** `custom-tool-registration` is required on OpenCode v2.0.3
+- **THEN** each shared scalar argument is mapped into the v2 Tool input schema used by `tool.transform()`
+- **AND** the transform registers each tool through `ToolEditor.add()` and returns its native disposable registration to adapter lifecycle ownership
+- **AND** execution receives normalized Session/message/agent identity
+- **AND** v1-only permission, path, abort, and synchronous metadata-mutation channels remain absent rather than being fabricated
+- **AND** string/text, metadata, and file attachment result content are mapped to the v2 Tool result shape
+
 #### Scenario: Custom-tool registration is unsupported
 
 - **WHEN** `custom-tool-registration` is required on a generation whose tool registration and execution-context mapping have not both been verified
 - **THEN** capability preflight fails closed before binding construction
+
+### Requirement: Model-visible Session notification delivery preserves verified host differences
+
+The adapter MAY expose a generation-independent Session notification controller for consumers that need to return asynchronous completion or state-change information to an existing Session without holding the initiating tool call open. The shared controller MUST expose steering on every generation that claims this capability, MUST report whether steering while the Session is already busy is guaranteed or best-effort, and MUST expose queue delivery only when queue admission has verified host semantics.
+
+#### Scenario: OpenCode v1 notification steering is requested
+
+- **WHEN** `session-notification-delivery` is required on OpenCode v1.18.30
+- **THEN** the binding factory receives a controller whose `steer()` uses native `session.promptAsync` with model-visible text
+- **AND** the controller reports busy steering as `best-effort` because the pinned v1 host has a known wake race when a prompt arrives during an active run
+- **AND** the controller does not expose a `queue()` method because the pinned v1 host has no equivalent verified queue admission primitive
+- **AND** the adapter does not claim that the known busy wake race has been repaired
+
+#### Scenario: OpenCode v2 notification steering is requested
+
+- **WHEN** `session-notification-delivery` is required on OpenCode v2.0.3
+- **THEN** the binding factory receives a controller whose `steer()` calls native `session.synthetic()` with `delivery: "steer"` and resumes execution
+- **AND** the controller reports busy steering as `guaranteed` because the durable Session inbox promotes steering input at a safe boundary
+- **AND** `queue()` calls the same native Session input path with `delivery: "queue"`
+
+#### Scenario: Session notification host controller is required
+
+- **WHEN** `session-notification-delivery` is declared as required
+- **THEN** the consumer MUST use asynchronous binding construction so the active generation's controller can be supplied without exposing native host context
+- **AND** static bindings fail initialization rather than receiving an implicit global controller
 
 ### Requirement: Before-tool execution preserves stable execution identity
 

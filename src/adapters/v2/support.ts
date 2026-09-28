@@ -26,5 +26,6 @@ export const OPEN_CODE_V2_CAPABILITY_SUPPORT = Object.freeze({
   [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.sessionInspection]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.sessionTopology]: CAPABILITY_SUPPORT.unsupported,
-  [CAPABILITIES.customToolRegistration]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.customToolRegistration]: CAPABILITY_SUPPORT.native,
+  [CAPABILITIES.sessionNotificationDelivery]: CAPABILITY_SUPPORT.native,
 } satisfies CapabilitySupportMap);
