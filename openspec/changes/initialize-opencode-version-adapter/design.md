@@ -609,3 +609,12 @@ The extension therefore adds only five generic pieces:
 OpenCode v1.18.30 is the verified native baseline for Session inspection, direct Session topology, and custom-tool registration. OpenCode v2.0.3 remains explicitly unsupported for Session inspection, direct Session topology, and custom-tool registration until equivalent host semantics are verified from the pinned v2 API. This avoids introducing a compatibility claim merely because a similarly named v2 tool surface exists.
 
 No workspace backend, workspace-fork authority, demand recovery, WASIX execution, or command policy is moved into this package.
+## Phase 2 OpenCode V2 Migration Extension
+
+The wasix-isolate migration requires OpenCode v2 semantics that are not equivalent to the legacy v1 Workspace control plane. The adapter therefore keeps the existing `workspace-registration`, `workspace-creation`, and `root-session-creation` contracts intact and adds two separate capabilities instead of widening those contracts.
+
+- `location-session-creation` is a host controller over the v2 Session domain. Its shared input is a concrete local directory plus an optional title; it does not expose `Location.PublicRef`, Project ids, or v2 transport types.
+- `worktree-registration` is a consumer-owned local Worktree strategy. The shared contract names OpenCode's proposed destination `suggestedDirectory`, while the v2 mapper translates it to/from the native `directory` field and forwards the host `AbortSignal`.
+- Existing `session-inspection` is sufficient for the V2 migration once the v2 mapper normalizes `Session.Info.location.directory` and optional `workspaceID`. A second location-inspection contract would duplicate the same semantic operation and is therefore not introduced.
+
+These mappings remain in `adapters/v2/`. wasix-isolate owns demand-runtime adoption tokens, backend bindings, rollback policy, and fork orchestration; none of those responsibilities move into this package. OpenCode v1 is explicitly unsupported for the two new V2 migration capabilities rather than emulating them through its canonical Workspace API.

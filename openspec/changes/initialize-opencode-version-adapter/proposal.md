@@ -16,6 +16,8 @@ OpenCode plugin API generations expose different integration contracts, which ot
 - Derive the initial capability inventory from four real reference consumers: Folder-Oriented Agents (FOA), demand-runtime, opencode-agents-feed, and opencode-skill-usage.
 - Extend the existing `workspace-creation` host-control capability only as required by wasix-isolate to expose canonical host Workspace rollback/removal without absorbing consumer backing-workspace policy.
 - Add a separate `root-session-creation` host-control capability for wasix-isolate to start one parentless Session in an already-created canonical Workspace without exposing generation-specific Session routing.
+- Add a separate `location-session-creation` host-control capability for the OpenCode v2 migration path so wasix-isolate can start a parentless Session at a concrete local directory without reusing v1 Workspace identity semantics.
+- Add `worktree-registration` for consumer-owned local Worktree strategies and extend existing `session-inspection` to the verified OpenCode v2 Session location surface.
 
 ## Capabilities
 

@@ -97,3 +97,20 @@ export {
   createV2AgentPermissionRulesCapability,
   toV2AgentPermissionRules,
 } from "./capabilities/agent-permission-rules.js";
+export {
+  createV2LocationSessionCreationCapability,
+  createV2LocationSessionCreator,
+  type V2LocationSessionCreationContext,
+} from "./capabilities/location-session-creation.js";
+
+export {
+  createV2SessionInspectionCapability,
+  createV2SessionInspector,
+  toV2SessionInfo,
+  type V2SessionInspectionContext,
+} from "./capabilities/session-inspection.js";
+
+export {
+  createV2WorktreeRegistrationCapability,
+  type V2WorktreeRegistrationContext,
+} from "./capabilities/worktree-registration.js";

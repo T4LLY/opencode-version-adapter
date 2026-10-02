@@ -510,6 +510,43 @@ Client application logging is not part of this initial required shared surface b
 - **AND** the adapter does not fabricate workspace creation through filesystem, session, or configuration side effects
 
 
+### Requirement: OpenCode v2 migration capabilities preserve Location and Worktree semantics
+
+The adapter MUST keep OpenCode v2 Location-based Session creation and Worktree strategy registration separate from the legacy v1 canonical Workspace contracts. `location-session-creation` MUST create only a parentless Session at a concrete consumer-supplied local directory. `worktree-registration` MUST register only a consumer-owned local Worktree strategy and MUST NOT absorb consumer backend, adoption, rollback, or fork-orchestration policy. Existing `session-inspection` MAY expose the v2 Session location by normalizing only the directory and optional workspace identity already returned by the host.
+
+OpenCode v1.18.30 MUST classify `location-session-creation` and `worktree-registration` as unsupported. The verified OpenCode v2 migration surface MUST classify both as native, and MUST classify `session-inspection` native when `session.get()` returns the Session location required by the shared inspector contract.
+
+#### Scenario: OpenCode v2 creates a root Session at a demand directory
+
+- **WHEN** an approved consumer calls `LocationSessionCreator.create` with a non-empty local directory
+- **THEN** the v2 mapping calls the native Session create operation with that directory as the requested Location
+- **AND** the returned Session MUST be parentless
+- **AND** the adapter returns the host-resolved directory and optional workspace identity
+- **AND** the adapter does not send a prompt, choose an Agent/model, create a Worktree, or fabricate v1 Workspace identity
+
+#### Scenario: OpenCode v2 Session location is inspected
+
+- **WHEN** a consumer calls the shared `SessionInspector` for a v2 Session
+- **THEN** the adapter calls the native Session get operation for that Session id
+- **AND** normalizes `location.directory` and optional `location.workspaceID` into the existing shared Session info
+- **AND** rejects a response whose Session id does not match the requested id
+
+#### Scenario: A consumer registers a v2 Worktree strategy
+
+- **GIVEN** a consumer-owned `WorktreeStrategy` is supplied as the `worktree-registration` binding
+- **WHEN** the v2 adapter installs the capability
+- **THEN** it registers the strategy through the native Worktree transform domain
+- **AND** maps the host proposed destination to shared `suggestedDirectory`
+- **AND** returns the actual directory selected by the consumer strategy back to the host
+- **AND** forwards the host cancellation signal to create, remove, and list operations
+- **AND** adapter disposal releases the native Worktree transform registration
+
+#### Scenario: V2 migration capabilities are requested on v1
+
+- **WHEN** `location-session-creation` or `worktree-registration` is required on OpenCode v1.18.30
+- **THEN** required-capability preflight fails before consumer binding construction
+- **AND** the adapter does not reinterpret the request through v1 Workspace creation or registration
+
 ### Requirement: Host workspace creation is a narrow host-control capability
 
 The `workspace-creation` capability MUST expose only canonical OpenCode host Workspace creation and removal through generation-verified control-plane operations. It MUST NOT provision or copy backing files, choose a consumer backend, create or move Sessions, grant orchestration authority, or decide consumer rollback policy.

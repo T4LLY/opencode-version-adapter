@@ -39,6 +39,9 @@
 - [x] 4.6 Implement the public diagnostic reporter contract and integration-boundary delegation; verify missing or failing reporters do not change otherwise-valid setup behavior and no implicit `console` fallback is introduced.
 - [x] 4.7 Normalize duplicate required-capability ids before support validation, dependency ordering, and installation; emit `duplicate-required-capability` warnings when a reporter is available and add regression coverage proving each distinct capability installs once.
 - [x] 4.8 Split generation integration composition into the six documented OpenCode domains (`lifecycle`, `event`, `session`, `tool`, `agent`, `workspace`); keep all six files present per generation, preserve established setup/hook behavior, and leave unsupported domain placeholders empty.
+- [x] 4.9 Add the wasix-isolate V2 migration contracts: `location-session-creation` and `worktree-registration`; keep legacy v1 Workspace contracts separate and classify the new capabilities unsupported on v1.
+- [x] 4.10 Map OpenCode v2 location Session creation through `session.create({ location: { directory } })`, require a parentless response, and expose the host-resolved location without sending an initial prompt or choosing Agent/model policy.
+- [x] 4.11 Map OpenCode v2 Worktree strategy registration through `worktree.transform`, forward operation cancellation, preserve the consumer-selected actual directory, and extend `session-inspection` through v2 `session.get()` location metadata.
 
 ## 5. Verify real runtime compatibility
 

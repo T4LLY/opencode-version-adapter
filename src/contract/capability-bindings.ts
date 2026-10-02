@@ -13,6 +13,7 @@ import type {
   ToolBeforeExecution,
 } from "./tool-execution.js";
 import type { WorkspaceRegistration } from "./workspace-registration.js";
+import type { WorktreeRegistration } from "./worktree-registration.js";
 
 /** Shared semantic binding inventory; generation adapters expose supported subsets. */
 export interface SemanticCapabilityBindings {
@@ -27,4 +28,5 @@ export interface SemanticCapabilityBindings {
   readonly agentPermissionRules?: AgentPermissionRulesProvider;
   readonly subagentDepth?: SubagentDepthRequirement;
   readonly workspaceRegistration?: WorkspaceRegistration;
+  readonly worktreeRegistration?: WorktreeRegistration;
 }

@@ -99,6 +99,22 @@ export {
 } from "./contract/root-session-creation.js";
 
 export {
+  type LocationSessionCreateRequest,
+  type LocationSessionCreator,
+  type LocationSessionInfo,
+} from "./contract/location-session-creation.js";
+
+export {
+  type WorktreeCreateInput,
+  type WorktreeCreateResult,
+  type WorktreeListEntry,
+  type WorktreeOperationContext,
+  type WorktreeRegistration,
+  type WorktreeRemoveInput,
+  type WorktreeStrategy,
+} from "./contract/worktree-registration.js";
+
+export {
   type HostEventDelivery,
   type HostEventDeliveryContext,
 } from "./contract/host-event-delivery.js";

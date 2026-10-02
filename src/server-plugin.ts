@@ -9,6 +9,7 @@ import { AdapterInitializationError } from "./contract/errors.js";
 import type { Cleanup, MaybePromise } from "./contract/lifecycle.js";
 import type { WorkspaceCreator } from "./contract/workspace-creation.js";
 import type { RootSessionCreator } from "./contract/root-session-creation.js";
+import type { LocationSessionCreator } from "./contract/location-session-creation.js";
 import type { SessionInspector } from "./contract/session-inspection.js";
 import type { SessionTopology } from "./contract/session-topology.js";
 import type { SessionNotificationDelivery } from "./contract/session-notification-delivery.js";
@@ -21,11 +22,14 @@ import { createV1RootSessionCreator } from "./adapters/v1/capabilities/root-sess
 import { createV1SessionInspector } from "./adapters/v1/capabilities/session-inspection.js";
 import { createV1SessionTopology } from "./adapters/v1/capabilities/session-topology.js";
 import { createV1SessionNotificationDelivery } from "./adapters/v1/capabilities/session-notification-delivery.js";
+import { OPEN_CODE_V1_CAPABILITY_SUPPORT } from "./adapters/v1/support.js";
 import { createIntegratedV2Adapter } from "./adapters/v2/integrated-adapter.js";
 import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./adapters/v2/support.js";
 import { createV2ServerDefinition } from "./adapters/v2/capabilities/server-lifecycle.js";
 import type { V2IntegratedContext } from "./adapters/v2/integrated-adapter.js";
 import { createV2SessionNotificationDelivery } from "./adapters/v2/capabilities/session-notification-delivery.js";
+import { createV2LocationSessionCreator } from "./adapters/v2/capabilities/location-session-creation.js";
+import { createV2SessionInspector } from "./adapters/v2/capabilities/session-inspection.js";
 
 /**
  * Generation-independent semantic bindings accepted by the candidate server
@@ -37,6 +41,7 @@ export interface OpenCodeServerBindingsContext {
   readonly options: unknown;
   readonly workspaceCreation?: WorkspaceCreator;
   readonly rootSessionCreation?: RootSessionCreator;
+  readonly locationSessionCreation?: LocationSessionCreator;
   readonly sessionInspection?: SessionInspector;
   readonly sessionTopology?: SessionTopology;
   readonly sessionNotificationDelivery?: SessionNotificationDelivery;
@@ -83,6 +88,10 @@ export function createOpenCodeServerPlugin(
   return {
     id: options.id,
     async server(context: unknown, hostOptions?: unknown) {
+      assertRequiredCapabilitiesSupported(
+        options.requiredCapabilities,
+        OPEN_CODE_V1_CAPABILITY_SUPPORT,
+      );
       const v1Context = context as V1IntegratedContext;
       const workspaceCreation = options.requiredCapabilities.includes(
         CAPABILITIES.workspaceCreation,
@@ -126,6 +135,7 @@ export function createOpenCodeServerPlugin(
         hostOptions,
         workspaceCreation,
         rootSessionCreation,
+        undefined,
         sessionInspection,
         sessionTopology,
         sessionNotificationDelivery,
@@ -143,13 +153,25 @@ export function createOpenCodeServerPlugin(
         OPEN_CODE_V2_CAPABILITY_SUPPORT,
       );
       const v2Context = context as V2IntegratedContext;
+      const locationSessionCreation = options.requiredCapabilities.includes(
+        CAPABILITIES.locationSessionCreation,
+      )
+        ? createV2LocationSessionCreator(v2Context)
+        : undefined;
+      const sessionInspection = options.requiredCapabilities.includes(
+        CAPABILITIES.sessionInspection,
+      )
+        ? createV2SessionInspector(v2Context)
+        : undefined;
       const sessionNotificationDelivery = options.requiredCapabilities.includes(
         CAPABILITIES.sessionNotificationDelivery,
       )
         ? createV2SessionNotificationDelivery(v2Context)
         : undefined;
       if (
-        sessionNotificationDelivery !== undefined &&
+        (locationSessionCreation !== undefined ||
+          sessionInspection !== undefined ||
+          sessionNotificationDelivery !== undefined) &&
         options.createBindings === undefined
       ) {
         throw new AdapterInitializationError(
@@ -161,7 +183,8 @@ export function createOpenCodeServerPlugin(
         readV2HostOptions(context),
         undefined,
         undefined,
-        undefined,
+        locationSessionCreation,
+        sessionInspection,
         undefined,
         sessionNotificationDelivery,
       );
@@ -181,6 +204,7 @@ async function resolveBindings(
   hostOptions: unknown,
   workspaceCreation?: WorkspaceCreator,
   rootSessionCreation?: RootSessionCreator,
+  locationSessionCreation?: LocationSessionCreator,
   sessionInspection?: SessionInspector,
   sessionTopology?: SessionTopology,
   sessionNotificationDelivery?: SessionNotificationDelivery,
@@ -190,6 +214,9 @@ async function resolveBindings(
       options: hostOptions,
       ...(workspaceCreation === undefined ? {} : { workspaceCreation }),
       ...(rootSessionCreation === undefined ? {} : { rootSessionCreation }),
+      ...(locationSessionCreation === undefined
+        ? {}
+        : { locationSessionCreation }),
       ...(sessionInspection === undefined ? {} : { sessionInspection }),
       ...(sessionTopology === undefined ? {} : { sessionTopology }),
       ...(sessionNotificationDelivery === undefined
