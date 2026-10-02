@@ -4,7 +4,6 @@ import {
   AdapterInitializationError,
   UnsupportedCapabilityError,
   type WorkspaceCreator,
-  type RootSessionCreator,
 } from "../../src/index.js";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -275,39 +274,37 @@ async function assertV2WorkspaceCreationFailsBeforeBindingFactory(): Promise<voi
 }
 
 
-async function assertRootSessionCreationControllerReachesBindingFactory(): Promise<void> {
-  let request: unknown;
-  let creator: RootSessionCreator | undefined;
+async function assertV1RootSessionCreationFailsBeforeBindingFactory(): Promise<void> {
+  let factoryCalls = 0;
+  let createCalls = 0;
   const plugin = createOpenCodeServerPlugin({
     id: "root-session-create-v1",
     requiredCapabilities: [CAPABILITIES.rootSessionCreation],
-    createBindings({ rootSessionCreation }) {
-      assert(rootSessionCreation !== undefined, "v1 binding factory must receive root Session creation");
-      creator = rootSessionCreation;
+    createBindings() {
+      factoryCalls += 1;
       return {};
     },
   });
 
-  const hooks = await plugin.server({
-    client: {
-      session: {
-        async create(input: unknown) {
-          request = input;
-          return { data: { id: "ses_root", workspaceID: "wrk_target", parentID: null } };
+  let error: unknown;
+  try {
+    await plugin.server({
+      client: {
+        session: {
+          async create() {
+            createCalls += 1;
+            return { data: { id: "ses_root", workspaceID: "wrk_target", parentID: null } };
+          },
         },
       },
-    },
-  });
-  assert(creator !== undefined, "binding factory must retain a usable root Session creator");
-  const session = await creator.create({ workspaceId: "wrk_target" });
-  await (hooks as { dispose: () => Promise<void> }).dispose();
-  assert(session.id === "ses_root", "creator must return canonical root Session identity");
-  assert(
-    request !== null &&
-      typeof request === "object" &&
-      JSON.stringify(Reflect.get(request, "query")) === JSON.stringify({ workspace: "wrk_target" }),
-    "root Session creation must route through the requested Workspace",
-  );
+    });
+  } catch (caught) {
+    error = caught;
+  }
+
+  assert(error instanceof UnsupportedCapabilityError, "v1 root Session creation must fail unsupported");
+  assert(factoryCalls === 0, "unsupported v1 root Session creation must fail before binding construction");
+  assert(createCalls === 0, "unsupported v1 root Session creation must fail before invoking the host API");
 }
 
 async function assertV2RootSessionCreationFailsBeforeBindingFactory(): Promise<void> {
@@ -514,7 +511,7 @@ void (async () => {
   await assertWorkspaceCreationControllerReachesBindingFactory();
   await assertWorkspaceCreationRequiresBindingFactoryOnV1();
   await assertV2WorkspaceCreationFailsBeforeBindingFactory();
-  await assertRootSessionCreationControllerReachesBindingFactory();
+  await assertV1RootSessionCreationFailsBeforeBindingFactory();
   await assertV2RootSessionCreationFailsBeforeBindingFactory();
   await assertV2CustomToolRegistrationRunsThroughServerFactory();
   await assertSessionNotificationDeliveryReachesBindingFactory();

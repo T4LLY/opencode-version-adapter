@@ -20,7 +20,6 @@ const allV1Capabilities = [
   CAPABILITIES.subagentDepth,
   CAPABILITIES.workspaceRegistration,
   CAPABILITIES.workspaceCreation,
-  CAPABILITIES.rootSessionCreation,
 ] as const satisfies RequiredCapabilities;
 
 async function assertAllV1MappingsComposeBehindOneServer(): Promise<void> {

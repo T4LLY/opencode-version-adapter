@@ -21,7 +21,7 @@ export const OPEN_CODE_V1_CAPABILITY_SUPPORT = Object.freeze({
   [CAPABILITIES.workspaceRegistration]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.worktreeRegistration]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.emulated,
-  [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.native,
+  [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.locationSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.sessionInspection]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.sessionTopology]: CAPABILITY_SUPPORT.native,
