@@ -3,6 +3,7 @@ import {
   createV2SessionInspector,
 } from "../../src/adapters/v2/capabilities/session-inspection.js";
 import { InvalidHostContextError } from "../../src/contract/errors.js";
+import { SessionNotFoundError } from "../../src/contract/session-inspection.js";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -60,6 +61,36 @@ async function main(): Promise<void> {
     invalidHost = error instanceof InvalidHostContextError;
   }
   assert(invalidHost, "v2 Session inspection capability must fail closed without session.get");
+
+  const missingError = { _tag: "Session.NotFoundError", sessionID: "deleted" };
+  const missing = createV2SessionInspector({ session: { async get() { throw missingError; } } });
+  await Promise.resolve(missing.get("deleted")).then(
+    () => { throw new Error("expected missing Session to reject"); },
+    (error: unknown) => {
+      assert(error instanceof SessionNotFoundError, "v2 tagged error must normalize");
+      assert(error.sessionID === "deleted", "v2 missing Session id must be preserved");
+      assert(error.cause === missingError, "v2 host error must be preserved");
+    },
+  );
+
+  const namedError = { name: "Session.NotFoundError", sessionID: "deleted" };
+  const named = createV2SessionInspector({ session: { async get() { throw namedError; } } });
+  await Promise.resolve(named.get("deleted")).then(
+    () => { throw new Error("expected named missing Session to reject"); },
+    (error: unknown) => assert(error instanceof SessionNotFoundError, "v2 named Session error must normalize"),
+  );
+
+  for (const nativeError of [
+    { _tag: "Session.NotFoundError", sessionID: "other" },
+    { _tag: "Session.OperationUnavailableError", sessionID: "deleted" },
+    new Error("Session not found"),
+  ]) {
+    const lookup = createV2SessionInspector({ session: { async get() { throw nativeError; } } });
+    await Promise.resolve(lookup.get("deleted")).then(
+      () => { throw new Error("expected failure to reject"); },
+      (error: unknown) => assert(error === nativeError, "v2 other host failures must propagate unchanged"),
+    );
+  }
 }
 
 void main();

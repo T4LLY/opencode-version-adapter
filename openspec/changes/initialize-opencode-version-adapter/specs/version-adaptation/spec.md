@@ -747,6 +747,14 @@ When Session metadata is required across a supported generation boundary, the ad
 - **AND** native `workspaceID` is normalized to `workspaceId`
 - **AND** Session creation, mutation, scheduling, and persistence remain outside the capability
 
+#### Scenario: Confirmed Session absence is normalized
+
+- **GIVEN** the native Session get endpoint explicitly reports that the requested Session does not exist
+- **WHEN** `SessionInspector.get(sessionID)` is called on a supported generation
+- **THEN** it rejects with the public `SessionNotFoundError` containing the requested Session ID and native cause
+- **AND** transport, permission, malformed response, and other failures MUST NOT be converted to Session absence
+- **AND** the inspector MUST NOT decide whether a consumer should ignore the absent Session
+
 #### Scenario: Session inspection is unsupported
 
 - **WHEN** `session-inspection` is required on a generation without a verified equivalent mapping

@@ -1,8 +1,9 @@
 import { CAPABILITIES } from "../../../contract/capabilities.js";
 import { InvalidHostContextError } from "../../../contract/errors.js";
-import type {
-  SessionInfo,
-  SessionInspector,
+import {
+  SessionNotFoundError,
+  type SessionInfo,
+  type SessionInspector,
 } from "../../../contract/session-inspection.js";
 import type { V2CapabilityAdapter } from "../adapter.js";
 import {
@@ -26,6 +27,13 @@ function sessionGet(context: V2SessionInspectionContext) {
     );
   }
   return session.get.bind(session);
+}
+
+/** v2.0.3 exposes a tagged Session.NotFoundError with the requested ID. */
+function isSessionNotFound(value: unknown, sessionID: string): boolean {
+  return isRecord(value)
+    && (value._tag === "Session.NotFoundError" || value.name === "Session.NotFoundError")
+    && value.sessionID === sessionID;
 }
 
 export function toV2SessionInfo(value: unknown, requestedId?: string): SessionInfo {
@@ -60,7 +68,14 @@ export function createV2SessionInspector(
   return Object.freeze({
     async get(sessionID: string): Promise<SessionInfo> {
       requiredString(sessionID, "Session id must be a non-empty string");
-      return toV2SessionInfo(await get({ sessionID }), sessionID);
+      try {
+        return toV2SessionInfo(await get({ sessionID }), sessionID);
+      } catch (error) {
+        if (isSessionNotFound(error, sessionID)) {
+          throw new SessionNotFoundError(sessionID, { cause: error });
+        }
+        throw error;
+      }
     },
   });
 }

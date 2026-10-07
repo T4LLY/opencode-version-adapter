@@ -1,5 +1,9 @@
 import { InvalidHostContextError } from "../../../contract/errors.js";
-import type { SessionInfo, SessionInspector } from "../../../contract/session-inspection.js";
+import {
+  SessionNotFoundError,
+  type SessionInfo,
+  type SessionInspector,
+} from "../../../contract/session-inspection.js";
 import { isRecord, unwrapV1ResponseData } from "../host-response.js";
 
 export interface V1SessionInspectionContext {
@@ -26,6 +30,13 @@ function sessionGet(context: V1SessionInspectionContext) {
   }
   return (options: { readonly path: { readonly id: string } }) =>
     Reflect.apply(get, session, [options]) as Promise<unknown>;
+}
+
+/** Recognize only an explicit HTTP 404 from the Session get endpoint. */
+function isNotFoundStatus(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (value.status === 404) return true;
+  return isRecord(value.response) && value.response.status === 404;
 }
 
 export function toV1SessionInfo(value: unknown, requestedId?: string): SessionInfo {
@@ -62,13 +73,21 @@ export function createV1SessionInspector(
       if (typeof sessionID !== "string" || sessionID.trim() === "") {
         throw new TypeError("Session id must be a non-empty string");
       }
-      return toV1SessionInfo(
-        unwrapV1ResponseData(
-          await get({ path: { id: sessionID } }),
-          "OpenCode v1 Session lookup failed",
-        ),
-        sessionID,
-      );
+      try {
+        const response = await get({ path: { id: sessionID } });
+        if (isRecord(response) && response.error != null && (isNotFoundStatus(response) || isNotFoundStatus(response.error))) {
+          throw new SessionNotFoundError(sessionID, { cause: response.error });
+        }
+        return toV1SessionInfo(
+          unwrapV1ResponseData(response, "OpenCode v1 Session lookup failed"),
+          sessionID,
+        );
+      } catch (error) {
+        if (isNotFoundStatus(error)) {
+          throw new SessionNotFoundError(sessionID, { cause: error });
+        }
+        throw error;
+      }
     },
   });
 }

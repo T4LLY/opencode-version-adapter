@@ -45,6 +45,7 @@ export {
 } from "./contract/custom-tool.js";
 
 export {
+  SessionNotFoundError,
   type SessionInfo,
   type SessionInspector,
 } from "./contract/session-inspection.js";
