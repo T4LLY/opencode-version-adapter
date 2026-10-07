@@ -795,8 +795,17 @@ The initial schema contract covers scalar `string`, `number`, and `boolean` argu
 - **THEN** each shared scalar argument is mapped into the v2 Tool input schema used by `tool.transform()`
 - **AND** the transform registers each tool through `ToolEditor.add()` and returns its native disposable registration to adapter lifecycle ownership
 - **AND** execution receives normalized Session/message/agent identity
-- **AND** v1-only permission, path, abort, and synchronous metadata-mutation channels remain absent rather than being fabricated
+- **AND** v1-only permission, path, and synchronous metadata-mutation channels remain absent rather than being fabricated
+- **AND** the host provides no cancellation signal at this pinned version, so the adapter does not fabricate `abort`
 - **AND** string/text, metadata, and file attachment result content are mapped to the v2 Tool result shape
+
+#### Scenario: OpenCode v2 custom Tool supplies a cancellation signal
+
+- **WHEN** a v2 Promise Tool invocation supplies `context.signal` (introduced in the v2.0.12 bridge)
+- **THEN** the adapter forwards that exact host `AbortSignal` as the normalized `abort` field
+- **AND** the consumer can observe its subsequent aborted state during an in-flight invocation
+- **AND** the adapter does not create a synthetic signal or claim to forcibly terminate arbitrary consumer promises
+- **AND** when the host omits the signal (including v2.0.3), the normalized `abort` field remains absent
 
 #### Scenario: Custom-tool registration is unsupported
 

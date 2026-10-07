@@ -15,6 +15,8 @@ export interface V2CustomToolContext {
   readonly messageID: string;
   readonly agent: string;
   readonly id: string;
+  /** Available on v2 hosts whose Promise Tool bridge supplies a cancellation signal. */
+  readonly signal?: AbortSignal;
 }
 
 export type V2CustomToolContent =
@@ -88,6 +90,7 @@ function executionContext(context: V2CustomToolContext): CustomToolExecutionCont
     sessionID: context.sessionID,
     messageID: context.messageID,
     agent: context.agent,
+    ...(context.signal === undefined ? {} : { abort: context.signal }),
   });
 }
 

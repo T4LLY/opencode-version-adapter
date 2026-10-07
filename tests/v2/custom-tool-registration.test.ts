@@ -72,6 +72,7 @@ async function main(): Promise<void> {
   assert(observed?.sessionID === "session-1", "v2 execution must preserve Session identity");
   assert(observed?.messageID === "message-1", "v2 execution must preserve message identity");
   assert(observed?.agent === "worker", "v2 execution must preserve agent identity");
+  assert(observed?.abort === undefined, "v2.0.3 must not fabricate an unavailable cancellation signal");
   assert(observed?.directory === undefined, "v2 adapter must not fabricate v1-only directory context");
   assert(observed?.requestPermission === undefined, "v2 adapter must not fabricate permission assertion support");
   assert(Array.isArray(result.content), "v2 attachments must produce structured content");
@@ -80,6 +81,56 @@ async function main(): Promise<void> {
   assert(content[1]?.type === "file" && content[1]?.uri === "file:///tmp/result.txt", "v2 file attachment must be preserved");
   assert(content[1]?.name === "result.txt", "v2 attachment filename must be preserved");
   assert(result.metadata?.ok === true, "v2 result metadata must be preserved");
+
+  const controller = new AbortController();
+  await added.execute(
+    { command: "signaled" },
+    {
+      sessionID: "session-1", messageID: "message-1", agent: "worker", id: "tool-call-2",
+      signal: controller.signal,
+    },
+  );
+  assert(Object.is(observed?.abort, controller.signal), "v2 must forward the exact host cancellation signal");
+  controller.abort();
+  assert(controller.signal.aborted === true, "forwarded host signal must reflect later cancellation");
+
+  // Cancellation only informs cooperative consumers; OVA does not terminate their promises.
+  let observedWhileRunning: AbortSignal | undefined;
+  const waiting = createV2CustomToolRegistrationCapability({
+    wait: {
+      description: "wait",
+      args: {},
+      async execute(_args, context) {
+        const signal = context.abort;
+        if (signal === undefined) throw new Error("expected host signal");
+        observedWhileRunning = signal;
+        await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+        signal.throwIfAborted();
+        return "unexpected";
+      },
+    },
+  });
+  let waitingTool: V2ToolInfo | undefined;
+  const waitingCleanup = await waiting.install({
+    tool: {
+      transform(callback) {
+        callback({ add(tool) { waitingTool = tool; } });
+        return { dispose() {} };
+      },
+    },
+  });
+  assert(waitingTool !== undefined, "waiting tool must be registered");
+  const runningController = new AbortController();
+  const running = waitingTool.execute({}, {
+    sessionID: "session-1", messageID: "message-1", agent: "worker", id: "tool-call-3",
+    signal: runningController.signal,
+  });
+  assert(observedWhileRunning === runningController.signal, "in-flight consumer must receive host signal");
+  runningController.abort();
+  let cancelled = false;
+  try { await running; } catch (error) { cancelled = error === runningController.signal.reason; }
+  assert(cancelled, "cooperative consumer must observe cancellation through host signal");
+  await waitingCleanup?.();
 
   await cleanup?.();
   assert(disposed === 1, "v2 custom-tool transform must be disposed during cleanup");

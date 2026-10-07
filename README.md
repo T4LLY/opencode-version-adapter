@@ -4,7 +4,7 @@ Personal compatibility package for integrating multiple OpenCode generations beh
 
 This package is primarily maintained for personal use.
 
-It currently focuses on normalizing selected OpenCode v1 and v2 behaviors so consumers do not need to depend directly on generation-specific APIs. Version 0.4.2 additionally normalizes confirmed Session-not-found errors in v1/v2 Session inspection. Version 0.4.1 corrects capability support metadata so OpenCode v1 root Session creation fails closed as specified, while retaining the OpenCode v2 migration boundary introduced in 0.4.0 for location-based root Session creation, Session location inspection, and consumer-owned Worktree strategy registration.
+It currently focuses on normalizing selected OpenCode v1 and v2 behaviors so consumers do not need to depend directly on generation-specific APIs. Version 0.4.3 forwards a v2 Promise Tool host cancellation signal when supplied (present in the v2.0.12 bridge), while retaining signal-free v2.0.3 behavior. Version 0.4.2 additionally normalizes confirmed Session-not-found errors in v1/v2 Session inspection. Version 0.4.1 corrects capability support metadata so OpenCode v1 root Session creation fails closed as specified, while retaining the OpenCode v2 migration boundary introduced in 0.4.0 for location-based root Session creation, Session location inspection, and consumer-owned Worktree strategy registration.
 
 **This project is not built by the OpenCode team and is not affiliated with OpenCode.**
 
