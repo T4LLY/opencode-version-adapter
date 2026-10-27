@@ -10,15 +10,17 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { createPluginSource } from "./real-loader-plugin-source.mjs";
 
-const EXPECTED_V1 = "1.18.30";
-const EXPECTED_V2 = "2.0.3";
+const EXPECTED_V1 = process.argv[4] ?? "1.18.30";
+const EXPECTED_V2 = process.argv[2] ?? "2.0.3";
 const MARKER_ENV = "OPENCODE_VERSION_ADAPTER_SMOKE_MARKER";
 const TIMEOUT_MS = 60_000;
 const POLL_INTERVAL_MS = 50;
 const OUTPUT_LIMIT = 256 * 1024;
 const V2_CAPABILITY_SURFACE = "v2-agent-capabilities";
+const V2_TOOL_SCHEMA_SURFACE = "v2-custom-tool-schema-validation";
 const V2_PROBE_ERROR_PREFIX = "v2-agent-capabilities-error:";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -34,7 +36,7 @@ const runtimes = [
   },
   {
     label: "v2",
-    command: process.env.OPENCODE_V2_COMMAND ?? "opencode2",
+    command: process.argv[3] ?? process.env.OPENCODE_V2_COMMAND ?? "opencode2",
     expectedVersion: EXPECTED_V2,
     expectedSurface: "setup",
   },
@@ -342,224 +344,6 @@ async function assertVersion(runtime) {
   }
 }
 
-function createPluginSource() {
-  const packageUrl = pathToFileURL(join(repoRoot, "dist", "index.js")).href;
-
-  return `import { appendFile } from "node:fs/promises";
-import { CAPABILITIES, createOpenCodeServerPlugin } from ${JSON.stringify(packageUrl)};
-
-const marker = process.env.${MARKER_ENV};
-if (!marker) {
-  throw new Error("${MARKER_ENV} is required");
-}
-
-const PROBE_AGENT_ID = "opencode-version-adapter-runtime-probe";
-const PROBE_DESCRIPTION = "opencode-version-adapter runtime probe";
-const PROBE_PERMISSION_ACTION = "opencode-version-adapter.runtime-probe";
-const PROBE_PERMISSION_RESOURCE = "runtime-probe";
-const PROBE_ERROR_PREFIX = ${JSON.stringify(V2_PROBE_ERROR_PREFIX)};
-
-async function record(surface) {
-  await appendFile(marker, surface + "\\n", "utf8");
-}
-
-function fail(message) {
-  throw new Error(message);
-}
-
-function summarizeAgentListResult(value) {
-  if (Array.isArray(value)) {
-    return "type=array isArray=true length=" + String(value.length);
-  }
-
-  if (value === null) {
-    return "type=null isArray=false";
-  }
-
-  const type = typeof value;
-  if (type !== "object") {
-    return "type=" + type + " isArray=false";
-  }
-
-  const keys = Object.keys(value).sort();
-  const data = "data" in value ? value.data : undefined;
-  const dataType = data === null ? "null" : typeof data;
-  const dataIsArray = Array.isArray(data);
-  const dataLength = dataIsArray ? data.length : undefined;
-  return [
-    "type=object",
-    "isArray=false",
-    "keys=" + (keys.join(",") || "<none>"),
-    "dataType=" + dataType,
-    "dataIsArray=" + String(dataIsArray),
-    dataLength === undefined ? undefined : "dataLength=" + String(dataLength),
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
-function formatProbeError(error, seen = new Set(), depth = 0) {
-  if (depth >= 8) return "<cause-depth-limit>";
-  if (error === null || typeof error !== "object") return String(error);
-  if (seen.has(error)) return "<circular-cause>";
-  seen.add(error);
-
-  if (error instanceof Error) {
-    const category =
-      typeof error.category === "string" ? "[" + error.category + "]" : "";
-    const head = error.name + category + ": " + error.message;
-    if (!("cause" in error) || error.cause === undefined) return head;
-    return head + " <- " + formatProbeError(error.cause, seen, depth + 1);
-  }
-
-  if ("setupError" in error || "rollbackError" in error) {
-    const parts = [];
-    if ("setupError" in error) {
-      parts.push(
-        "setup=" + formatProbeError(error.setupError, seen, depth + 1),
-      );
-    }
-    if ("rollbackError" in error) {
-      parts.push(
-        "rollback=" + formatProbeError(error.rollbackError, seen, depth + 1),
-      );
-    }
-    return "{" + parts.join(", ") + "}";
-  }
-
-  try {
-    return JSON.stringify(error);
-  } catch {
-    return Object.prototype.toString.call(error);
-  }
-}
-
-const loaderCandidate = createOpenCodeServerPlugin({
-  id: "opencode-version-adapter-real-loader-smoke",
-  requiredCapabilities: [CAPABILITIES.serverLifecycle],
-  bindings: {},
-});
-
-const v2CapabilityCandidate = createOpenCodeServerPlugin({
-  id: "opencode-version-adapter-v2-capability-probe",
-  requiredCapabilities: [
-    CAPABILITIES.agentPermissionRules,
-    CAPABILITIES.agentRegistration,
-  ],
-  bindings: {
-    agentRegistration({ existingAgentIDs }) {
-      if (existingAgentIDs.includes(PROBE_AGENT_ID)) {
-        fail("probe Agent already exists before registration");
-      }
-
-      return {
-        [PROBE_AGENT_ID]: {
-          description: PROBE_DESCRIPTION,
-          mode: "subagent",
-          hidden: true,
-        },
-      };
-    },
-    agentPermissionRules() {
-      return {
-        [PROBE_AGENT_ID]: [
-          {
-            permission: PROBE_PERMISSION_ACTION,
-            rules: [
-              {
-                pattern: PROBE_PERMISSION_RESOURCE,
-                action: "deny",
-              },
-            ],
-          },
-        ],
-      };
-    },
-  },
-});
-
-function agentListData(result) {
-  if (result === null || typeof result !== "object" || !Array.isArray(result.data)) {
-    fail("agent.list() did not return the expected { data: Agent[] } envelope");
-  }
-  return result.data;
-}
-
-function assertInstalled(agents) {
-  const probe = agents.find((agent) => agent.id === PROBE_AGENT_ID);
-  if (probe === undefined) fail("registered probe Agent is not visible from agent.list()");
-  if (probe.description !== PROBE_DESCRIPTION) fail("probe Agent description was not applied");
-  if (probe.mode !== "subagent") fail("probe Agent mode was not applied");
-  if (probe.hidden !== true) fail("probe Agent hidden flag was not applied");
-
-  const permission = probe.permissions.find(
-    (rule) =>
-      rule.action === PROBE_PERMISSION_ACTION &&
-      rule.resource === PROBE_PERMISSION_RESOURCE &&
-      rule.effect === "deny",
-  );
-  if (permission === undefined) fail("probe Agent permission rule was not applied");
-}
-
-function assertDisposed(agents) {
-  if (agents.some((agent) => agent.id === PROBE_AGENT_ID)) {
-    fail("probe Agent remains visible after adapter cleanup");
-  }
-}
-
-export default {
-  id: v2CapabilityCandidate.id,
-  async server(input) {
-    const hooks = await loaderCandidate.server(input);
-    await record("server");
-    return hooks;
-  },
-  async setup(context) {
-    let cleanup;
-    let disposed = false;
-    let agentListShape = "not-observed";
-    let stage = "agent.list shape probe";
-    try {
-      agentListShape = summarizeAgentListResult(await context.agent.list());
-
-      stage = "adapter setup";
-      cleanup = await v2CapabilityCandidate.setup(context);
-
-      stage = "installed-state assertion";
-      assertInstalled(agentListData(await context.agent.list()));
-
-      stage = "adapter cleanup";
-      if (cleanup !== undefined) {
-        await cleanup();
-        disposed = true;
-      }
-
-      stage = "disposed-state assertion";
-      assertDisposed(agentListData(await context.agent.list()));
-
-      await record(${JSON.stringify(V2_CAPABILITY_SURFACE)});
-      await record("setup");
-    } catch (error) {
-      if (!disposed && cleanup !== undefined) {
-        try {
-          await cleanup();
-        } catch {
-          // Preserve the original probe failure; cleanup behavior is asserted separately.
-        }
-      }
-      const message =
-        stage +
-        ": " +
-        formatProbeError(error) +
-        " | agent.list=" +
-        agentListShape;
-      await record(PROBE_ERROR_PREFIX + message.replace(/[\\r\\n]+/gu, " "));
-      throw error;
-    }
-  },
-};
-`;
-}
 async function readSurfaces(marker) {
   const content = await readFile(marker, "utf8").catch((error) => {
     if (error?.code === "ENOENT") return "";
@@ -642,6 +426,11 @@ async function runRuntimeSmoke(runtime, pluginSource) {
 
     const surfaces = await readSurfaces(marker);
     assertNoProbeFailure(runtime, surfaces);
+    if (runtime.label === "v2" && !surfaces.includes(V2_TOOL_SCHEMA_SURFACE)) {
+      throw new Error(
+        `${runtime.label}: custom-tool host validation did not complete; observed ${surfaces.join(", ") || "nothing"}`,
+      );
+    }
     if (runtime.label === "v2" && !surfaces.includes(V2_CAPABILITY_SURFACE)) {
       throw new Error(
         `${runtime.label}: capability probe did not complete; observed ${surfaces.join(", ") || "nothing"}`,
@@ -653,7 +442,7 @@ async function runRuntimeSmoke(runtime, pluginSource) {
     );
     if (runtime.label === "v2") {
       console.log(
-        `${runtime.label} ${runtime.expectedVersion}: agent registration, permission replay, and cleanup observed`,
+        `${runtime.label} ${runtime.expectedVersion}: agent registration, permission replay, custom-tool Standard Schema validation, and cleanup observed (model-facing JSON Schema not tested)`,
       );
     }
   } finally {
@@ -661,7 +450,7 @@ async function runRuntimeSmoke(runtime, pluginSource) {
   }
 }
 
-const pluginSource = createPluginSource();
+const pluginSource = createPluginSource(repoRoot, MARKER_ENV, V2_PROBE_ERROR_PREFIX, V2_CAPABILITY_SURFACE, V2_TOOL_SCHEMA_SURFACE);
 for (const runtime of runtimes) {
   await runRuntimeSmoke(runtime, pluginSource);
 }

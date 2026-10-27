@@ -29,6 +29,44 @@ Build first so the smoke test exercises the same compiled package entrypoint tha
 npm run build
 node tests/runtime/real-loader-smoke.mjs
 
+## Phase 2 V2 custom-tool schema probe
+
+`node tests/runtime/real-loader-smoke.mjs` now also registers a real V2 custom
+Tool through OVA, reads the host Tool catalog with `ctx.tool.list()` when
+available or a read-only `ctx.tool.transform()` / `editor.list()` inspection on
+V2.0.3, checks Standard Schema V1 validation for scalar bounds and optionality,
+invokes its registered callback, and confirms cleanup removes it. It does not
+require a model account. The inspection transform is disposed after each read.
+
+The default is V2.0.3 (`opencode2`) plus V1.18.30 (`opencode`). For a newer
+V2 build, supply its exact version and command as arguments, for example:
+
+```powershell
+node tests/runtime/real-loader-smoke.mjs 2.1.4 opencode2
+```
+
+The third argument selects the **exact expected V1 version** while preserving
+V1.18.30 as the default. For example, if `opencode --version` reports `1.19.3`
+and `opencode2 --version` reports `2.0.3`, run:
+
+```powershell
+node tests/runtime/real-loader-smoke.mjs 2.0.3 opencode2 1.19.3
+```
+
+This checks the installed V1.19.3 loader surface; it does **not** substitute
+for the pinned V1.18.30 regression or establish full compatibility for V1.19.3.
+The version check remains strict: mismatches still fail before the smoke test.
+
+Do not report an untested version as compatible.
+
+**Limit:** Catalog inspection and schema validation do not trigger
+`Tool.snapshot()` and therefore do not prove the host's Standard Schema to
+model-visible JSON Schema materialization. The latter must still be observed
+with an actual V2 Session model request before the Phase 2 runtime-mapping
+change can be justified (or the task can be closed as fully compatible).
+The smoke test fails rather than reporting success when registration or
+validation does not work; it does not silently change the schema format.
+
 ## OpenSpec validation
 
 openspec validate initialize-opencode-version-adapter --type change --strict
