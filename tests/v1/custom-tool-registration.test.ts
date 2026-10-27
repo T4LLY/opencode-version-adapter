@@ -13,8 +13,8 @@ async function main(): Promise<void> {
     echo: {
       description: "echo",
       args: {
-        command: { type: "string", minLength: 1, description: "command" },
-        count: { type: "number", integer: true, minimum: 1, optional: true },
+        command: { type: "string", minLength: 1, maxLength: 8, description: "command" },
+        count: { type: "number", integer: true, minimum: 1, maximum: 5, optional: true },
         quiet: { type: "boolean", optional: true },
       },
       async execute(args, context) {
@@ -57,9 +57,17 @@ async function main(): Promise<void> {
   assert(metadata !== undefined, "metadata update must reach native metadata callback");
   assert(tools.echo?.args.command?.safeParse("").success === false, "minimum length must map to native schema");
   assert(tools.echo?.args.command?.safeParse("x").success === true, "valid strings must pass native schema");
+  assert(tools.echo?.args.command?.safeParse("123456789").success === false, "maximum string length must be enforced");
+  assert(tools.echo?.args.command?.description === "command", "v1 argument description must be preserved");
   assert(tools.echo?.args.count?.safeParse(undefined).success === true, "optional number must accept absence");
   assert(tools.echo?.args.count?.safeParse(1.5).success === false, "integer number must reject fractions");
+  assert(tools.echo?.args.count?.safeParse(0).success === false, "number minimum must be enforced");
+  assert(tools.echo?.args.count?.safeParse(6).success === false, "number maximum must be enforced");
+  assert(tools.echo?.args.count?.safeParse(5).success === true, "number maximum must be inclusive");
+  assert(tools.echo?.args.count?.safeParse("2").success === false, "numeric strings must not be coerced");
   assert(tools.echo?.args.quiet?.safeParse(true).success === true, "boolean must map to native schema");
+  assert(tools.echo?.args.quiet?.safeParse(undefined).success === true, "optional boolean must accept absence");
+  assert(tools.echo?.args.quiet?.safeParse("true").success === false, "boolean strings must not be coerced");
 }
 
 void main();

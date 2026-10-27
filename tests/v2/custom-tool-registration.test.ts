@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createV2CustomToolRegistrationCapability } from "../../src/adapters/v2/capabilities/custom-tool-registration.js";
 import type {
   V2ToolEditor,
@@ -19,8 +20,8 @@ async function main(): Promise<void> {
     echo: {
       description: "echo",
       args: {
-        command: { type: "string", minLength: 1, description: "command" },
-        count: { type: "number", integer: true, minimum: 1, optional: true },
+        command: { type: "string", minLength: 1, maxLength: 8, description: "command" },
+        count: { type: "number", integer: true, minimum: 1, maximum: 5, optional: true },
         quiet: { type: "boolean", optional: true },
       },
       async execute(args, context) {
@@ -64,6 +65,42 @@ async function main(): Promise<void> {
   assert(added.input.safeParse({ command: "" }).success === false, "v2 schema must preserve string minimum length");
   assert(added.input.safeParse({ command: "hello", count: 1.5 }).success === false, "v2 schema must preserve integer constraints");
   assert(added.input.safeParse({ command: "hello", quiet: true }).success === true, "v2 schema must accept valid optional scalar arguments");
+  for (const value of [
+    {},
+    { command: "123456789" },
+    { command: "hello", count: 0 },
+    { command: "hello", count: 6 },
+    { command: "hello", count: "2" },
+    { command: "hello", quiet: "true" },
+  ]) {
+    assert(added.input.safeParse(value).success === false, "v2 must reject invalid scalar input: " + JSON.stringify(value));
+  }
+  assert(added.input.safeParse({ command: "hello", count: 5, quiet: false }).success, "v2 must accept optional scalar bounds");
+
+  // Local materialization preflight only: actual model-facing Tool.snapshot()
+  // conversion still requires a real host model request.
+  const json = z.toJSONSchema(added.input) as {
+    type?: string;
+    properties?: Record<string, {
+      type?: string;
+      description?: string;
+      minLength?: number;
+      maxLength?: number;
+      minimum?: number;
+      maximum?: number;
+    }>;
+    required?: string[];
+  };
+  assert(json.type === "object", "Zod input must locally materialize as a JSON Schema object");
+  assert(json.properties?.command?.type === "string", "JSON Schema must preserve string type");
+  assert(json.properties?.command?.description === "command", "JSON Schema must preserve argument descriptions");
+  assert(json.properties?.command?.minLength === 1 && json.properties?.command?.maxLength === 8,
+    "JSON Schema must preserve string bounds");
+  assert(json.properties?.count?.type === "integer", "JSON Schema must preserve integer type");
+  assert(json.properties?.count?.minimum === 1 && json.properties?.count?.maximum === 5,
+    "JSON Schema must preserve number bounds");
+  assert(json.properties?.quiet?.type === "boolean", "JSON Schema must preserve boolean type");
+  assert(JSON.stringify(json.required) === JSON.stringify(["command"]), "JSON Schema must keep optional arguments optional");
 
   const result = await added.execute(
     { command: "hello" },

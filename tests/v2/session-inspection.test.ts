@@ -54,6 +54,28 @@ async function main(): Promise<void> {
   }
   assert(mismatchRejected, "v2 Session inspection must reject mismatched ids");
 
+  const noWorkspace = await createV2SessionInspector({
+    session: {
+      async get(input) {
+        return {
+          id: input.sessionID,
+          parentID: "",
+          directory: "C:/wrong-level",
+          location: { directory: "C:/repo/subdirectory", workspaceID: "" },
+        };
+      },
+    },
+  }).get("child-v2");
+  assert(noWorkspace.directory === "C:/repo/subdirectory", "v2 must read the directory from location, not top-level");
+  assert(noWorkspace.workspaceId === undefined, "v2 must not invent a workspace id from a directory");
+  assert(noWorkspace.parentID === undefined, "v2 must omit an empty parent id");
+
+  const noLocation = await createV2SessionInspector({
+    session: { async get(input) { return { id: input.sessionID }; } },
+  }).get("orphan-v2");
+  assert(noLocation.directory === undefined, "v2 must not fabricate a Session directory");
+  assert(noLocation.workspaceId === undefined, "v2 must not fabricate a worktree identity");
+
   let invalidHost = false;
   try {
     await createV2SessionInspectionCapability().install({});

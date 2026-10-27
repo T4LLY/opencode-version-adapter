@@ -74,3 +74,18 @@ openspec validate initialize-opencode-version-adapter --type change --strict
 ## Runner caveat
 
 Do not use `bun test` as the suite command. These tests are executable scripts rather than `bun:test` registrations.
+
+## Phase 3 scalar and Session regression coverage
+
+`npm test` checks the V1 and V2 mappings with the same scalar argument
+constraints: required command, optional count/quiet, string length, integer
+range, descriptions and no implicit type coercion. The V2 unit test also
+checks Zod's **local** JSON Schema materialization. Session regression tests
+keep `location.directory` distinct from `location.workspaceID`, and reject
+missing or mismatched host data without inventing a Worktree identity.
+
+The real-loader smoke checks registration, Standard Schema validation, direct
+callback invocation and disposal on an actual V2 host. It does **not** prove
+model-visible `Tool.snapshot()` materialization or host-dispatched invalid tool
+calls. Those require a separate model-backed Session test and must not be
+reported as passing from these tests alone.
