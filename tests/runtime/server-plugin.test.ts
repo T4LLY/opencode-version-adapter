@@ -369,6 +369,52 @@ async function assertV2CustomToolRegistrationRunsThroughServerFactory(): Promise
   assert(disposeCalls === 1, "v2 server cleanup must dispose the custom-tool transform");
 }
 
+async function assertV2NamespaceDoesNotChangeV1Names(): Promise<void> {
+  const plugin = createOpenCodeServerPlugin({
+    id: "namespaced-tools",
+    requiredCapabilities: [CAPABILITIES.customToolRegistration],
+    v2ToolNamespace: { name: "resource", description: "Resource operations" },
+    bindings: {
+      customToolRegistration: {
+        store: { description: "store", args: {}, execute: () => "stored" },
+      },
+    },
+  });
+
+  const v1 = await plugin.server({}) as { tool?: Record<string, unknown>; dispose(): Promise<void> };
+  assert(v1.tool?.store !== undefined, "v1 must keep the unprefixed tool name");
+  assert(v1.tool?.resource_store === undefined, "v1 must ignore v2 namespace configuration");
+  await v1.dispose();
+
+  let namespaceCalled = 0;
+  let effectiveName = "";
+  const cleanup = await plugin.setup({
+    tool: {
+      transform(callback: (editor: {
+        namespace(input: { name: string; description: string }): void;
+        add(input: { name: string; options?: { namespace?: string; codemode?: boolean } }): void;
+      }) => void) {
+        let namespace = "";
+        callback({
+          namespace(input) {
+            namespaceCalled++;
+            namespace = input.name;
+            assert(input.description === "Resource operations", "v2 must preserve the namespace description");
+          },
+          add(input) {
+            assert(input.options?.codemode === false, "v2 must preserve direct tool execution");
+            assert(input.options?.namespace === namespace, "v2 must pass namespace through native options");
+            effectiveName = `${namespace}_${input.name}`;
+          },
+        });
+        return { dispose() {} };
+      },
+    },
+  });
+  assert(namespaceCalled === 1 && effectiveName === "resource_store", "v2 must register the namespaced tool");
+  await cleanup?.();
+}
+
 async function assertSessionNotificationDeliveryReachesBindingFactory(): Promise<void> {
   const v1Calls: unknown[] = [];
   const v1Plugin = createOpenCodeServerPlugin({
@@ -514,6 +560,7 @@ void (async () => {
   await assertV1RootSessionCreationFailsBeforeBindingFactory();
   await assertV2RootSessionCreationFailsBeforeBindingFactory();
   await assertV2CustomToolRegistrationRunsThroughServerFactory();
+  await assertV2NamespaceDoesNotChangeV1Names();
   await assertSessionNotificationDeliveryReachesBindingFactory();
   await assertSessionNotificationDeliveryRequiresBindingFactory();
   await assertGenerationSupportDifferenceNeedsNoConsumerBranch();

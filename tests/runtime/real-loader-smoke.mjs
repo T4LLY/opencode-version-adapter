@@ -31,7 +31,7 @@ const runtimes = [
     label: "v1",
     command: process.env.OPENCODE_V1_COMMAND ?? "opencode",
     expectedVersion: EXPECTED_V1,
-    args: ["models"],
+    args: ["session", "list", "--format", "json"],
     expectedSurface: "server",
   },
   {
@@ -356,7 +356,7 @@ async function readSurfaces(marker) {
 }
 
 async function runV1Smoke(runtime, workspace, marker, env) {
-  const args = ["models"];
+  const args = runtime.args;
   const result = await runCommandUntil(
     runtime.command,
     args,

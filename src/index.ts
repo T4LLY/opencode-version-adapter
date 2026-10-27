@@ -29,6 +29,8 @@ export {
   type RequiredCapabilities,
 } from "./contract/capabilities.js";
 
+export { type V2CustomToolNamespace } from "./adapters/v2/capabilities/custom-tool-registration.js";
+
 export {
   type CustomToolArgument,
   type CustomToolArguments,

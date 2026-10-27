@@ -13,7 +13,10 @@ import type { V2SessionHookContext } from "./session-model.js";
 import type { V2LocationSessionCreationContext } from "./capabilities/location-session-creation.js";
 import type { V2SessionInspectionContext } from "./capabilities/session-inspection.js";
 import type { V2SessionNotificationContext } from "./capabilities/session-notification-delivery.js";
-import type { V2CustomToolRegistrationContext } from "./capabilities/custom-tool-registration.js";
+import type {
+  V2CustomToolNamespace,
+  V2CustomToolRegistrationContext,
+} from "./capabilities/custom-tool-registration.js";
 import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./support.js";
 import type { V2ToolHookContext } from "./tool-execution.js";
 
@@ -60,6 +63,7 @@ export interface V2CapabilityBindings
  */
 export function createIntegratedV2Adapter(
   bindings: V2CapabilityBindings,
+  toolNamespace?: V2CustomToolNamespace,
 ): V2Adapter<V2IntegratedContext> {
   return createV2Adapter({
     capabilities: OPEN_CODE_V2_CAPABILITY_SUPPORT,
@@ -71,7 +75,7 @@ export function createIntegratedV2Adapter(
         bindings.hostEventDelivery,
       ),
       ...createV2SessionIntegration<V2IntegratedContext>(bindings),
-      ...createV2ToolIntegration<V2IntegratedContext>(bindings),
+      ...createV2ToolIntegration<V2IntegratedContext>(bindings, toolNamespace),
       ...createV2AgentIntegration<V2IntegratedContext>(bindings),
       ...createV2WorkspaceIntegration<V2IntegratedContext>(bindings),
     ],

@@ -1,6 +1,9 @@
 import type { SemanticCapabilityBindings } from "../../../contract/capability-bindings.js";
 import type { V2CapabilityAdapter } from "../adapter.js";
-import { createV2CustomToolRegistrationCapability } from "../capabilities/custom-tool-registration.js";
+import {
+  createV2CustomToolRegistrationCapability,
+  type V2CustomToolNamespace,
+} from "../capabilities/custom-tool-registration.js";
 import { createV2SuccessfulToolCompletionCapability } from "../capabilities/successful-tool-completion.js";
 import { createV2ToolBeforeExecutionCapability } from "../capabilities/tool-before-execution.js";
 
@@ -10,12 +13,14 @@ export function createV2ToolIntegration<Context>(
     SemanticCapabilityBindings,
     "customToolRegistration" | "toolBeforeExecution" | "successfulToolCompletion"
   >,
+  namespace?: V2CustomToolNamespace,
 ): V2CapabilityAdapter<Context>[] {
   const capabilities: V2CapabilityAdapter<Context>[] = [];
   if (bindings.customToolRegistration !== undefined) {
     capabilities.push(
       createV2CustomToolRegistrationCapability(
         bindings.customToolRegistration,
+        namespace,
       ) as V2CapabilityAdapter<Context>,
     );
   }

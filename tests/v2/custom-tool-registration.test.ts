@@ -62,6 +62,7 @@ async function main(): Promise<void> {
 
   assert(added !== undefined, "v2 registration must add the shared tool through tool.transform");
   assert(added.name === "echo", "v2 tool name must be preserved");
+  assert(added.options === undefined, "without a namespace the v2 tool options must be unchanged");
   assert(added.input.safeParse({ command: "" }).success === false, "v2 schema must preserve string minimum length");
   assert(added.input.safeParse({ command: "hello", count: 1.5 }).success === false, "v2 schema must preserve integer constraints");
   assert(added.input.safeParse({ command: "hello", quiet: true }).success === true, "v2 schema must accept valid optional scalar arguments");
@@ -168,6 +169,53 @@ async function main(): Promise<void> {
   try { await running; } catch (error) { cancelled = error === runningController.signal.reason; }
   assert(cancelled, "cooperative consumer must observe cancellation through host signal");
   await waitingCleanup?.();
+
+  // A namespace is opt-in and affects only v2 model-visible tool names.
+  const declared: { name: string; description: string }[] = [];
+  const namespacedTools: V2ToolInfo[] = [];
+  let namespacedDisposals = 0;
+  const namespace = { name: "resource", description: "Resource operations" };
+  const namespaced = createV2CustomToolRegistrationCapability({
+    store: { description: "store", args: {}, execute: () => "stored" },
+    get: { description: "get", args: {}, execute: () => "value" },
+  }, namespace);
+  const namespacedCleanup = await namespaced.install({
+    tool: {
+      transform(callback) {
+        callback({
+          namespace(value) { declared.push(value); },
+          add(value) { namespacedTools.push(value); },
+        });
+        return { dispose() { namespacedDisposals++; } };
+      },
+    },
+  });
+  assert(declared.length === 1 && declared[0]?.name === "resource", "v2 must declare the namespace once");
+  assert(declared[0]?.description === namespace.description, "v2 must preserve namespace description");
+  assert(namespacedTools.map((item) => item.name).join(",") === "store,get", "v2 must retain base tool names");
+  assert(namespacedTools.every((item) => item.options?.namespace === "resource"), "v2 must assign native namespace options");
+  assert(namespacedTools.every((item) => item.options?.codemode === false), "v2 namespacing must retain direct tool exposure");
+  const namespacedResult = await namespacedTools[0]!.execute({}, {
+    sessionID: "s", messageID: "m", agent: "worker", id: "c",
+  });
+  assert(namespacedResult.content === "stored", "v2 namespace must not change execution results");
+  await namespacedCleanup?.();
+  assert(namespacedDisposals === 1, "v2 namespace registration must be disposed");
+
+  let missingNamespaceRejected = false;
+  try {
+    await namespaced.install({
+      tool: {
+        transform(callback) {
+          callback({ add() { throw new Error("should not add tools"); } });
+          return { dispose() {} };
+        },
+      },
+    });
+  } catch (error) {
+    missingNamespaceRejected = error instanceof InvalidHostContextError;
+  }
+  assert(missingNamespaceRejected, "v2 must fail closed when native namespace API is missing");
 
   await cleanup?.();
   assert(disposed === 1, "v2 custom-tool transform must be disposed during cleanup");

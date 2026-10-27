@@ -27,6 +27,7 @@ import { createIntegratedV2Adapter } from "./adapters/v2/integrated-adapter.js";
 import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./adapters/v2/support.js";
 import { createV2ServerDefinition } from "./adapters/v2/capabilities/server-lifecycle.js";
 import type { V2IntegratedContext } from "./adapters/v2/integrated-adapter.js";
+import type { V2CustomToolNamespace } from "./adapters/v2/capabilities/custom-tool-registration.js";
 import { createV2SessionNotificationDelivery } from "./adapters/v2/capabilities/session-notification-delivery.js";
 import { createV2LocationSessionCreator } from "./adapters/v2/capabilities/location-session-creation.js";
 import { createV2SessionInspector } from "./adapters/v2/capabilities/session-inspection.js";
@@ -55,6 +56,8 @@ interface OpenCodeServerPluginBaseOptions {
   readonly id: string;
   readonly requiredCapabilities: RequiredCapabilities;
   readonly diagnostics?: DiagnosticReporter;
+  /** Native v2 custom-tool namespace. Ignored by the v1 server entrypoint. */
+  readonly v2ToolNamespace?: V2CustomToolNamespace;
 }
 
 export type OpenCodeServerPluginOptions = OpenCodeServerPluginBaseOptions &
@@ -192,7 +195,7 @@ export function createOpenCodeServerPlugin(
         id: options.id,
         requiredCapabilities: options.requiredCapabilities,
         diagnostics: options.diagnostics,
-        adapter: createIntegratedV2Adapter(bindings),
+        adapter: createIntegratedV2Adapter(bindings, options.v2ToolNamespace),
       });
       return v2.setup(v2Context);
     },

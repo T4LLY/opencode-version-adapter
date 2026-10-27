@@ -10,6 +10,22 @@ A server consumer normally default-exports the result of `createOpenCodeServerPl
 
 The factory public types intentionally do not expose OpenCode v1/v2 native context types. If a required semantic value is missing from the normalized bindings, extend the adapter contract specification rather than reaching through to generation internals.
 
+## V2 tool namespaces
+
+`createOpenCodeServerPlugin` accepts optional `v2ToolNamespace: { name, description }`
+when `customToolRegistration` is used. For example, supplying
+`{ name: "resource", description: "Resource operations" }` makes the V2 host
+register `store` under the effective name `resource_store` while the V1 server
+continues to expose `store`. Leaving the option out preserves previous names
+on both generations.
+
+OVA passes the namespace to native `ToolEditor.namespace()` and tool
+`options.namespace`. It explicitly uses `codemode: false` so adding a namespace
+does not move existing directly visible tools into Code Mode. V2 hosts without
+`ToolEditor.namespace()` fail closed when the option is provided. Tools with
+identical effective names can still override one another according to the
+native host's registration ordering; a namespace is not an isolation boundary.
+
 ## Generation boundaries
 
 Do not branch on OpenCode v1/v2 behavior in normal consumer code when the adapter already owns that difference.

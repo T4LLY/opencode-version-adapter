@@ -219,6 +219,17 @@ const v2CapabilityCandidate = createOpenCodeServerPlugin({
   },
 });
 
+const v2NamespaceCandidate = createOpenCodeServerPlugin({
+  id: "opencode-version-adapter-v2-namespace-probe",
+  requiredCapabilities: [CAPABILITIES.customToolRegistration],
+  v2ToolNamespace: { name: "ova", description: "OVA namespace probe" },
+  bindings: {
+    customToolRegistration: {
+      named: { description: "namespace tool", args: {}, execute: () => "named" },
+    },
+  },
+});
+
 function agentListData(result) {
   if (result === null || typeof result !== "object" || !Array.isArray(result.data)) {
     fail("agent.list() did not return the expected { data: Agent[] } envelope");
@@ -257,6 +268,7 @@ export default {
   },
   async setup(context) {
     let cleanup;
+    let namespaceCleanup;
     let disposed = false;
     let agentListShape = "not-observed";
     let stage = "agent.list shape probe";
@@ -287,10 +299,31 @@ export default {
         fail("schema probe tool remained registered after disposal");
       }
 
+      stage = "namespaced v2 tool registration";
+      if ((await readHostTools(context)).some((tool) => tool.id === "ova_named")) {
+        fail("namespaced probe already exists before registration");
+      }
+      namespaceCleanup = await v2NamespaceCandidate.setup(context);
+      const registeredNamespace = (await readHostTools(context)).find((tool) => tool.id === "ova_named");
+      if (!registeredNamespace || registeredNamespace.name !== "named") {
+        fail("native v2 namespace did not produce the expected effective tool name");
+      }
+      if (registeredNamespace.options?.namespace !== "ova" || registeredNamespace.options?.codemode !== false) {
+        fail("native v2 namespace options did not preserve direct-tool visibility");
+      }
+      await namespaceCleanup?.();
+      namespaceCleanup = undefined;
+      if ((await readHostTools(context)).some((tool) => tool.id === "ova_named")) {
+        fail("namespaced tool remained registered after disposal");
+      }
+
       await record(${JSON.stringify(toolSchemaSurface)});
       await record(${JSON.stringify(capabilitySurface)});
       await record("setup");
     } catch (error) {
+      if (namespaceCleanup !== undefined) {
+        try { await namespaceCleanup(); } catch { /* Preserve original error. */ }
+      }
       if (!disposed && cleanup !== undefined) {
         try {
           await cleanup();

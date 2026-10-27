@@ -33,10 +33,17 @@ export interface V2CustomToolResult {
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
+/** Optional native namespace for v2 tools; v1 continues to use the original names. */
+export interface V2CustomToolNamespace {
+  readonly name: string;
+  readonly description: string;
+}
+
 export interface V2ToolInfo {
   readonly name: string;
   readonly input: ZodType;
   readonly description: string;
+  readonly options?: { readonly namespace: string; readonly codemode: false };
   readonly execute: (
     input: Readonly<Record<string, unknown>>,
     context: V2CustomToolContext,
@@ -44,6 +51,7 @@ export interface V2ToolInfo {
 }
 
 export interface V2ToolEditor {
+  namespace?(namespace: V2CustomToolNamespace): void;
   add(tool: V2ToolInfo): void;
 }
 
@@ -120,7 +128,11 @@ function toV2Result(result: CustomToolResult): V2CustomToolResult {
   });
 }
 
-function toV2ToolInfo(name: string, definition: CustomToolDefinition): V2ToolInfo {
+function toV2ToolInfo(
+  name: string,
+  definition: CustomToolDefinition,
+  namespace?: V2CustomToolNamespace,
+): V2ToolInfo {
   const args: Record<string, ZodType> = {};
   for (const [argumentName, schema] of Object.entries(definition.args)) {
     args[argumentName] = argumentSchema(schema);
@@ -130,6 +142,7 @@ function toV2ToolInfo(name: string, definition: CustomToolDefinition): V2ToolInf
     name,
     input: z.object(args),
     description: definition.description,
+    ...(namespace === undefined ? {} : { options: { namespace: namespace.name, codemode: false as const } }),
     async execute(
       input: Readonly<Record<string, unknown>>,
       context: V2CustomToolContext,
@@ -142,6 +155,7 @@ function toV2ToolInfo(name: string, definition: CustomToolDefinition): V2ToolInf
 /** Register shared custom tools through the v2.0.3 replayable Tool transform. */
 export function createV2CustomToolRegistrationCapability(
   registration: CustomToolRegistration,
+  namespace?: V2CustomToolNamespace,
 ): V2CapabilityAdapter<V2CustomToolRegistrationContext> {
   return {
     capability: CAPABILITIES.customToolRegistration,
@@ -154,9 +168,15 @@ export function createV2CustomToolRegistrationCapability(
       }
 
       const planned = Object.entries(registration).map(([name, definition]) =>
-        toV2ToolInfo(name, definition),
+        toV2ToolInfo(name, definition, namespace),
       );
       const handle = await tool.transform((editor) => {
+        if (namespace !== undefined) {
+          if (typeof editor.namespace !== "function") {
+            throw new InvalidHostContextError("OpenCode v2 ToolEditor.namespace is unavailable");
+          }
+          editor.namespace(namespace);
+        }
         for (const info of planned) editor.add(info);
       });
       if (handle === undefined || typeof handle.dispose !== "function") {

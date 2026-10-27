@@ -29,6 +29,14 @@ Build first so the smoke test exercises the same compiled package entrypoint tha
 npm run build
 node tests/runtime/real-loader-smoke.mjs
 
+## V1 loader trigger
+
+The V1 real-loader smoke uses `opencode session list --format json` from an
+isolated workspace to bootstrap the V1 project and observe its `server` hook.
+The previous `opencode models` trigger also requested a provider/model catalog,
+which can stall for unrelated network or provider initialization. This change
+does not bypass the real plugin loader or weaken the required `server` marker.
+
 ## Phase 2 V2 custom-tool schema probe
 
 `node tests/runtime/real-loader-smoke.mjs` now also registers a real V2 custom
