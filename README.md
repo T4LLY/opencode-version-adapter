@@ -42,3 +42,12 @@ Applications that support multiple harnesses should wrap it behind a higher-leve
 ## License
 
 MIT
+
+**Detached Host Writer limitation (0.4.10):** `opencode-preflight` launches an
+external child process; Demand Writer leases restored in the parent process are
+not inherited by the child. The CLI now refuses external launch whenever
+`prepare()` returns any restored persistent Worktree, even if all inventories
+agree. `restore-only` remains a diagnostic operation, **not** a handoff or
+persistent Host admission. Embedding the Host and Demand lifecycle into one
+trusted process or supplying a separately verified Writer handoff is required
+before a nonempty persistent Worktree inventory can be launched safely.

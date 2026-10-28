@@ -107,3 +107,7 @@ the real OpenCode host or substitute for Windows/Linux restart E2E.
 Startup gate: `npm run test:startup-lock` covers real inter-process
 SQLite exclusion, explicit initialization, crash release and CLI admission.
 Linux coverage does not establish Windows/ProjFS Host startup behavior.
+
+Startup CLI additionally rejects a populated Demand restored inventory before
+spawning an external OpenCode Host. A test with an empty inventory verifies
+that the existing launch lock and stopped-Host checks still work.

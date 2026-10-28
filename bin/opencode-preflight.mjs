@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { realpath } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
-import { runStartupPreflight } from "../dist/startup/preflight.js";
+import { runStartupPreflight, assertExternalHostWriterSafety } from "../dist/startup/preflight.js";
 import { createSqliteStartupGate } from "../dist/startup/sqlite-startup-lock.js";
 
 function parse(argv) {
@@ -58,7 +58,7 @@ async function main() {
     : (run) => createSqliteStartupGate(lockDatabase)(() => options.withExclusiveStartup(run));
   const outcome = await runStartupPreflight({
     ...options, withExclusiveStartup, mode,
-    ...(mode === "restore-only" ? {} : { launch: () => launchHost(command) }),
+    ...(mode === "restore-only" ? {} : { launch: (restored) => { assertExternalHostWriterSafety(restored); return launchHost(command); } }),
   });
   if (outcome.status === "restored-only") return 0;
   return outcome.result;

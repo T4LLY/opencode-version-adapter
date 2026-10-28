@@ -159,7 +159,7 @@ export {
 } from "./server-plugin.js";
 
 export {
-  runStartupPreflight, verifyOfflineWorktreeReadiness, StartupPreflightError,
+  runStartupPreflight, verifyOfflineWorktreeReadiness, assertExternalHostWriterSafety, StartupPreflightError,
   type StartupPreflightInput, type StartupPreflightResult, type StartupMode,
   type OfflineHostState, type InterruptedSessions, type RestoredWorkspaceIdentity,
   type PersistedHostWorktree, type PersistedIsolation,

@@ -143,3 +143,25 @@ as proof that independently launched OpenCode processes cannot bypass it.
 - **WHEN** `--lock-db` identifies a valid, initialized gate
 - **THEN** the CLI SHALL hold it for the full preflight and Host lifetime
 - **AND** the composition's existing exclusive callback and stopped-Host inspection remain mandatory
+
+
+### Requirement: Detached OpenCode launch shall not claim prepared Writer leases
+
+The preflight CLI SHALL NOT treat a Demand Writer restored in the launcher
+process as accessible or owned by an externally spawned OpenCode process.
+Until an explicitly verified Writer handoff protocol exists, a detached
+Host launch SHALL be refused when restoration yields one or more persistent
+Worktrees. This restriction does not replace separate Session admission
+barriers or permission to run an embedded same-process integration.
+
+#### Scenario: A restored Worktree is present before external Host launch
+
+- **WHEN** Demand preparation succeeds and offline inventories reconcile a nonempty restored Worktree set
+- **THEN** `opencode-preflight` SHALL reject detached Host launch without spawning the child
+- **AND** the launcher SHALL NOT claim that the child owns a Demand Writer lease
+
+#### Scenario: A newly admitted source has no persistent Writer
+
+- **WHEN** the restored inventory is empty and all offline checks pass
+- **THEN** the CLI MAY launch the external Host while holding its startup gate
+- **AND** this alone SHALL NOT mark any later-created Worktree Restore Ready

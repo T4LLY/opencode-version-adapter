@@ -82,9 +82,9 @@ test("CLI --lock-db prevents a second launch and unlocks after Host exit", async
     sourceDirectory:"/source",strategyId:"demand",backendId:"demand",
     withExclusiveStartup: async run=>run(),
     inspectOfflineHost:async()=>({process:"stopped",exclusive:true,interruptedSessions:"none"}),
-    restore:async()=>[{id:"a",sourceDirectory:"/source",directory:"/child",hasCheckpoint:true}],
-    readPersistedHostWorktrees:async()=>[{strategy:"demand",directory:"/child"}],
-    readPersistedIsolations:async()=>[{backendId:"demand",directory:"/child",lifecycle:"ACTIVE",visibility:"staged"}]
+    restore:async()=>[],
+    readPersistedHostWorktrees:async()=>[],
+    readPersistedIsolations:async()=>[]
   };`);
   const cli=resolve("bin/opencode-preflight.mjs");
   const args=[cli,"--composition",modulePath,"--mode","strict","--lock-db",path,"--"];

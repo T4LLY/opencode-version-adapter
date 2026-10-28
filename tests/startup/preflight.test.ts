@@ -1,5 +1,5 @@
 import {
-  runStartupPreflight, verifyOfflineWorktreeReadiness, StartupPreflightError,
+  runStartupPreflight, verifyOfflineWorktreeReadiness, assertExternalHostWriterSafety, StartupPreflightError,
   type StartupPreflightInput,
 } from "../../src/startup/preflight.js";
 
@@ -40,6 +40,13 @@ async function fails(label: string, options: Options, reason?: string): Promise<
   throw new Error(`${label}: should have refused startup`);
 }
 const log: string[] = [];
+try {
+  assertExternalHostWriterSafety(restored);
+  throw new Error("external child launch must be refused");
+} catch (error) {
+  assert(error instanceof StartupPreflightError && error.message.includes("cannot inherit"), "Writer lease is not transferable");
+}
+assertExternalHostWriterSafety([]);
 const result = await runStartupPreflight(setup(log));
 assert(result.status === "launched" && result.result === 9, "successful admission returns host status");
 equal(log.join(","), "lock,inspect,restore,host,wasix,launch,unlock", "must launch while guarded");

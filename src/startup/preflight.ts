@@ -53,7 +53,7 @@ export interface StartupPreflightInput<T> {
   /** Read WASIX metadata without starting OpenCode. */
   readonly readPersistedIsolations: () => Promise<readonly PersistedIsolation[]>;
   /** Called only after the complete pre-start admission check succeeds. */
-  readonly launch?: () => Promise<T>;
+  readonly launch?: (restored: readonly RestoredWorkspaceIdentity[]) => Promise<T>;
 }
 
 export type StartupPreflightResult<T> =
@@ -156,6 +156,23 @@ export function verifyOfflineWorktreeReadiness(input: {
   }
 }
 
+/**
+ * The CLI spawns OpenCode in a DIFFERENT process. Demand's prepared physical
+ * Writer/lease belongs to this one and cannot be transferred by copying the
+ * readiness inventory. Do not start a child with restored persistent Worktrees
+ * until an independently verified Writer handoff protocol actually exists.
+ * Same-process integrations retain their own lifetime/admission responsibility.
+ */
+export function assertExternalHostWriterSafety(restored: readonly RestoredWorkspaceIdentity[]): void {
+  if (!Array.isArray(restored)) throw new StartupPreflightError("Invalid restored Writer inventory");
+  if (restored.length !== 0) {
+    throw new StartupPreflightError(
+      "External OpenCode launch cannot inherit Demand Writer leases from preflight; " +
+      "restored Worktrees require same-process Host admission or a verified Writer handoff",
+    );
+  }
+}
+
 /** A failed/unknown check never reaches launch. All exceptions propagate. */
 export async function runStartupPreflight<T>(
   input: StartupPreflightInput<T>,
@@ -200,7 +217,7 @@ export async function runStartupPreflight<T>(
       sourceDirectory: input.sourceDirectory, strategyId: input.strategyId,
       backendId: input.backendId, restored, host, isolation,
     });
-    const result = await input.launch!();
+    const result = await input.launch!(restored);
     return { status: "launched", restored, result };
   });
 }

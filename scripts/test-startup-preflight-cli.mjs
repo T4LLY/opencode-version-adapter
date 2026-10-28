@@ -39,8 +39,20 @@ async function caseInDirectory(fn) {
 
 async function exists(path) { try { await access(path); return true; } catch { return false; } }
 
-test("CLI launches only after ready verification", async () => caseInDirectory(async ({modulePath,hostOutput,command}) => {
+test("CLI refuses restored Writers that cannot be handed to an external Host", async () => caseInDirectory(async ({modulePath,hostOutput,command}) => {
   const result = await execute(["--composition",modulePath,"--mode","strict","--",...command]);
+  assert.equal(result.code,1,result.stderr);
+  assert.match(result.stderr,/cannot inherit Demand Writer leases/);
+  assert.equal(await exists(hostOutput),false);
+}));
+
+test("CLI launches a new/empty source without inherited Writer leases", async () => caseInDirectory(async ({modulePath,hostOutput,command}) => {
+  let source = await import("node:fs/promises").then(fs => fs.readFile(modulePath,"utf8"));
+  source = source.replace('restore: async () => ([{id:"1", sourceDirectory:"/source", directory:"/writer", hasCheckpoint:true}])', 'restore: async () => ([])');
+  source = source.replace('readPersistedHostWorktrees: async () => ([{strategy:"demand",directory:"/writer"}])', 'readPersistedHostWorktrees: async () => ([])');
+  source = source.replace('readPersistedIsolations: async () => ([{backendId:"wasix",directory:"/writer",lifecycle:"ACTIVE",visibility:"staged"}])', 'readPersistedIsolations: async () => ([])');
+  await writeFile(modulePath,source);
+  const result=await execute(["--composition",modulePath,"--mode","strict","--",...command]);
   assert.equal(result.code,0,result.stderr);
   assert.equal(await exists(hostOutput),true);
 }));
