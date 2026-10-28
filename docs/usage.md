@@ -109,3 +109,53 @@ If the upstream OpenCode API changes shape, update and verify the adapter bounda
 Do not assume that an unknown OpenCode release behaves like the latest supported release.
 
 New generation or version support should be based on the relevant upstream source/API contract and practical runtime verification. Unsupported required behavior should fail closed until compatibility is established.
+
+## External startup restore preflight (opt-in)
+
+OpenCode V2's Session auto-resume is not blocked by plugin `setup()`; a server
+plugin cannot supply a pre-process barrier. To opt into fail-closed startup,
+launch OpenCode through OVA's `opencode-preflight` binary after `npm run build`.
+This does **not** replace WASIX's post-start reconciliation or modify OpenCode.
+
+The `--composition` module is explicitly trusted application code (absolute,
+canonical `.mjs` path, no symlinks) exporting `startupPreflight`. It MUST supply:
+
+- `withExclusiveStartup(run)`: cross-process launcher lock spanning inspection,
+  restoration AND Host execution, and a guard against other launch paths;
+- `inspectOfflineHost()`: `{process: "stopped"|"running"|"unknown", exclusive:
+  boolean, interruptedSessions:"none"|"present"|"unknown"}`; must not start Host;
+- `restore()`: call Demand persistent Worktree `prepare()` under the necessary
+  Host quiescence guard and return `{id,sourceDirectory,directory,hasCheckpoint}`;
+- `readPersistedHostWorktrees()`: trusted **offline**, project-scoped Host persisted inventory
+  mapped to `{directory,strategy}` (not `operations.list()` on a running Host);
+- `readPersistedIsolations()`: trusted **offline**, source-scoped WASIX records mapped to
+  `{directory,backendId,lifecycle,visibility}`.
+
+It also declares canonical `sourceDirectory`, `strategyId` and `backendId`.
+`sourceDirectory` and every `directory` must use the same fully canonical path
+spelling across all three providers. Unknown/offline-inaccessible inventory is
+an error: **there is currently no general supported offline Host reader in
+OVA**. Do not substitute a fabricated snapshot of the last successful list.
+Providers must reject stale or untrustworthy records.
+
+Example commands (use a native executable, or `node` plus its actual entrypoint,
+not a Windows `.cmd` wrapper):
+
+```sh
+opencode-preflight --composition /absolute/trusted-preflight.mjs --mode strict -- opencode serve
+opencode-preflight --composition /absolute/trusted-preflight.mjs --mode restore-only
+opencode-preflight --composition /absolute/trusted-preflight.mjs --mode allow-resume -- opencode serve
+```
+
+`strict` denies known interrupted Sessions as well as unknown status.
+`allow-resume` is an explicit acceptance of **known** pending auto-resume and
+MUST NOT be used as an automatic fallback. `restore-only` restores physical
+Writers but never claims the Host is ready; it is suitable for manual repair.
+The lock stays held while the child Host process runs, so the composition's
+lock must not conflict with Demand's per-Writer lease.
+
+A separate OpenCode service or Desktop process can bypass the preflight. For
+this reason, true fail-closed behavior requires a controlled launch topology
+and a reliable offline Host persistence reader. Without both, do not claim
+complete safe automatic startup. OpenCode V1 uses different Workspace/Session
+contracts; the Worktree-specific offline match described here is for V2.

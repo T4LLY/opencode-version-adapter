@@ -20,6 +20,13 @@ See [`docs/usage.md`](docs/usage.md) for integration guidelines and recommended 
 
 For applications that support more than one harness, see [`docs/harnesses.md`](docs/harnesses.md).
 
+## Startup preflight
+
+An opt-in `opencode-preflight` wrapper and `runStartupPreflight()` API support
+external, fail-closed restoration before OpenCode V2 Host startup. Trusted offline
+Host/Session readers are required; none is guessed or synthesized. See
+[`docs/usage.md`](docs/usage.md#external-startup-restore-preflight-opt-in).
+
 ## Scope
 
 This package is not intended to define a general cross-harness API.

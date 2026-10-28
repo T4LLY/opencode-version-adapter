@@ -157,3 +157,10 @@ export {
   type OpenCodeServerPluginModule,
   type OpenCodeServerPluginOptions,
 } from "./server-plugin.js";
+
+export {
+  runStartupPreflight, verifyOfflineWorktreeReadiness, StartupPreflightError,
+  type StartupPreflightInput, type StartupPreflightResult, type StartupMode,
+  type OfflineHostState, type InterruptedSessions, type RestoredWorkspaceIdentity,
+  type PersistedHostWorktree, type PersistedIsolation,
+} from "./startup/preflight.js";

@@ -1,0 +1,10 @@
+# Tasks
+
+- [x] Export generation-independent external startup preflight orchestration.
+- [x] Refuse running/unknown Host and unknown interrupted Session status before launch.
+- [x] Validate durable Demand identities and exact saved Host/WASIX records.
+- [x] Provide `opencode-preflight` wrapper and explicit restore-only / allow-resume modes.
+- [x] Add offline unit and CLI process-level regression tests.
+- [ ] Integrate a trusted source for offline OpenCode V2 Worktree inventory and interrupted Sessions.
+- [ ] Verify all processes use the same exclusive startup lock and Host launch path.
+- [ ] Verify actual Windows/Linux Host startup and WASIX post-start reconciliation.
