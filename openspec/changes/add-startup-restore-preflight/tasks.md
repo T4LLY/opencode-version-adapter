@@ -8,3 +8,7 @@
 - [ ] Integrate a trusted source for offline OpenCode V2 Worktree inventory and interrupted Sessions.
 - [ ] Verify all processes use the same exclusive startup lock and Host launch path.
 - [ ] Verify actual Windows/Linux Host startup and WASIX post-start reconciliation.
+- [x] Add read-only V2 saved Worktree and globally suspended Session inspection.
+- [x] Refuse missing, conflicting and unsupported offline Host database schemas.
+- [x] Test suspended Sessions from other projects and end-to-end preflight admission.
+- [ ] Verify the exact Host DB schema on the supported installed OpenCode V2 executable(s).

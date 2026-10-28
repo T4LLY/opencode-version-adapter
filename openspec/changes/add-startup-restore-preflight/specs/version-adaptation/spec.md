@@ -57,3 +57,36 @@ explicit mode. It SHALL invoke the Host executable only after preflight.
 
 - **WHEN** the Host executable exits after admission
 - **THEN** the CLI propagates its exit status and does not treat failed startup as success
+
+### Requirement: OpenCode V2 saved Host evidence shall be inspected read-only
+
+OVA SHALL expose a narrowly scoped, read-only OpenCode V2 SQLite reader for
+interrupted Session evidence and persisted project Worktree inventory. The
+reader SHALL NOT start OpenCode, create or migrate the database, or infer a
+missing record to mean safe startup. A stopped Host and exclusive launch guard
+remain mandatory external prerequisites.
+
+#### Scenario: Interrupted root Session in another project
+
+- **WHEN** any project has a root `session_v2` entry with non-null `time_suspended`
+- **THEN** the reader reports interrupted Sessions as present globally
+- **AND** strict startup denies launching OpenCode
+
+#### Scenario: Missing or changed Session schema
+
+- **WHEN** the saved Session schema lacks the required suspension evidence
+- **THEN** the reader reports `unknown`, not `none`
+- **AND** startup modes capable of launching the Host reject unknown status
+
+#### Scenario: Persisted Worktree owner or project differs
+
+- **WHEN** the persisted project source, Worktree strategy, or saved inventory
+  cannot be validated, or simultaneous legacy/current records conflict
+- **THEN** offline verification fails before Host launch
+- **AND** no DB row is updated or invented by OVA
+
+#### Scenario: Node runtime lacks the optional SQLite module
+
+- **WHEN** the supported Node runtime does not supply `node:sqlite`
+- **THEN** importing ordinary OVA APIs still works
+- **AND** invoking the offline SQLite reader fails closed

@@ -134,9 +134,48 @@ canonical `.mjs` path, no symlinks) exporting `startupPreflight`. It MUST supply
 It also declares canonical `sourceDirectory`, `strategyId` and `backendId`.
 `sourceDirectory` and every `directory` must use the same fully canonical path
 spelling across all three providers. Unknown/offline-inaccessible inventory is
-an error: **there is currently no general supported offline Host reader in
-OVA**. Do not substitute a fabricated snapshot of the last successful list.
+an error. For OpenCode V2, use `createOpenCodeV2OfflineReaders` for the
+version-checked, read-only SQLite Host and Session evidence. Do not substitute
+a fabricated snapshot of the last successful list.
 Providers must reject stale or untrustworthy records.
+
+### OpenCode V2 offline SQLite evidence
+
+`createOpenCodeV2OfflineReaders({ databasePath, projectId, sourceDirectory })`
+opens the OpenCode V2 database **read-only** and exposes
+`inspectInterruptedSessions()` and `readPersistedHostWorktrees()`.
+It recognizes the `worktree` and earlier `project_directory` saved inventory
+tables, checking that both agree if both exist; it also checks the project
+identity and canonical source path. Session inspection checks **all root Sessions
+across projects**, not just the selected Worktree, because service-mode restart
+can resume any suspended Session. A missing or unsupported Session schema
+returns `unknown`, not `none`. Database access failures and inventory mismatch
+throw. No database is created, migrated or modified.
+
+```ts
+import { createOpenCodeV2OfflineReaders } from "@t4lly/opencode-version-adapter";
+
+const saved = createOpenCodeV2OfflineReaders({
+  databasePath: "/absolute/path/to/opencode.db",
+  projectId: "verified-project-id",
+  sourceDirectory: "/canonical/project/source",
+});
+// Inside the trusted startup composition, with OpenCode STOPPED:
+// inspectOfflineHost: async () => ({
+//   process: await supervisor.getProcessState(),
+//   exclusive: supervisor.exclusiveLaunchGuardHeld(),
+//   interruptedSessions: await saved.inspectInterruptedSessions(),
+// }),
+// readPersistedHostWorktrees: () => saved.readPersistedHostWorktrees(),
+```
+
+Requires a Node.js runtime providing `node:sqlite` (Node 22.5+; Node 24
+recommended). The SQLite implementation loads lazily so regular OVA imports
+continue to support Node 20. These are **offline data readers only**: they do
+not detect running processes, acquire a cross-process lock, restore Demand,
+read WASIX metadata, or block alternate OpenCode launchers. The trusted
+composition must still supply those authorities. The database schema is
+OpenCode-internal and may change; unsupported versions fail closed.
 
 Example commands (use a native executable, or `node` plus its actual entrypoint,
 not a Windows `.cmd` wrapper):

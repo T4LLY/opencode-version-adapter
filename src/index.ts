@@ -164,3 +164,8 @@ export {
   type OfflineHostState, type InterruptedSessions, type RestoredWorkspaceIdentity,
   type PersistedHostWorktree, type PersistedIsolation,
 } from "./startup/preflight.js";
+
+export {
+  createOpenCodeV2OfflineReaders,
+  type OpenCodeV2OfflineDatabaseOptions, type OpenCodeV2OfflineReaders,
+} from "./startup/opencode-v2-offline.js";

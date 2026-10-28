@@ -23,8 +23,10 @@ For applications that support more than one harness, see [`docs/harnesses.md`](d
 ## Startup preflight
 
 An opt-in `opencode-preflight` wrapper and `runStartupPreflight()` API support
-external, fail-closed restoration before OpenCode V2 Host startup. Trusted offline
-Host/Session readers are required; none is guessed or synthesized. See
+external, fail-closed restoration before OpenCode V2 Host startup.
+OpenCode V2 now has a read-only SQLite reader for saved Worktrees and globally
+suspended Sessions. Demand restoration, offline WASIX metadata and the exclusive
+Host launcher remain caller-owned; unknown schemas still block startup. See
 [`docs/usage.md`](docs/usage.md#external-startup-restore-preflight-opt-in).
 
 ## Scope
