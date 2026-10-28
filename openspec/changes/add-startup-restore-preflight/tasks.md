@@ -15,3 +15,7 @@
 
 - [x] Compose real Demand strategy preparation, persisted WASIX v1 metadata, and stopped-Host V2 SQLite readers.
 - [ ] Wire the production startup launcher, OS-level Host exclusion and post-start WASIX Session admission; prove Windows/Linux restart and crash E2E.
+
+- [x] Provide a cross-process local SQLite startup gate with explicit creation and process-crash release.
+- [x] Integrate an opt-in `--lock-db` CLI path while preserving composition-level guards.
+- [ ] Confirm every production OpenCode entrypoint uses the same gate and verify Writer lifetime handoff.

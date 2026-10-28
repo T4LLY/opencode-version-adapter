@@ -229,3 +229,37 @@ Worktrees block launch. Explicit bootstrap cannot recover lost metadata.
 The startup lock covers launch; the WASIX mutation lock must not deadlock
 normal Host writes. This is opt-in: direct OpenCode executable launches can
 bypass it, and the Host still needs post-start Session admission reconciliation.
+
+
+### Serializing cooperating OpenCode launches (opt-in, OVA 0.4.9)
+
+The preflight launcher can hold a SQLite OS-backed `BEGIN IMMEDIATE` lock
+across **inspection, Demand restore, Host launch and the full child lifetime**.
+Create its dedicated local-disk sidecar database explicitly **once**:
+
+```powershell
+node .\bin\opencode-startup-lock.mjs init 'D:\State\opencode-startup-gate.db'
+node .\bin\opencode-preflight.mjs --composition 'D:\State\preflight.mjs' --mode strict --lock-db 'D:\State\opencode-startup-gate.db' -- 'D:\Tools\opencode.exe'
+```
+
+The directory must already exist and be protected from untrusted edits. The
+path must be absolute and canonical. Initializing an existing file is refused;
+startup will not create or repair a missing or invalid gate. The wrapper still
+invokes the composition's `withExclusiveStartup` inside the SQLite gate, so
+existing stronger guards remain in force. **All** cooperating OpenCode
+launchers must use **one identical sidecar path**. Competing launchers fail
+immediately, and an OS-killed owner releases its lock. Use a local filesystem;
+network filesystems are not supported by this guarantee.
+
+`--lock-db` does **not** prove that an independently launched Host/Desktop
+process is stopped, nor prevent such a process from bypassing the gate.
+`inspectStoppedHost` must still prove that separately. This does not alter
+OpenCode's auto-resume behavior. It also does not transfer Demand's live Writer
+leases from the preflight process into the child Host: the production
+composition must supply a verified Writer-lifetime and Host admission design
+before enabling real Worktree Sessions. The example above demonstrates the
+lock-enabled CLI interface, not a complete production composition.
+
+The SQLite API is optional on Node versions without `node:sqlite`; ordinary
+OVA imports remain usable. Running `--lock-db` or initializing the gate on
+an unsupported Node version fails closed.

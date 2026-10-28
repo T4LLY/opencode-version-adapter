@@ -172,3 +172,5 @@ export {
 
 export { createWasixOfflineMetadataReader } from "./startup/wasix-offline.js";
 export { createOpenCodeV2DemandWasixStartupAuthorities, type DemandStartupPreparer } from "./startup/real-authorities.js";
+
+export { initializeSqliteStartupGate, createSqliteStartupGate } from "./startup/sqlite-startup-lock.js";

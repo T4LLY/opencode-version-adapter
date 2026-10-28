@@ -27,8 +27,10 @@ external, fail-closed restoration before OpenCode V2 Host startup.
 OpenCode V2 now has a read-only SQLite reader for saved Worktrees and globally
 suspended Sessions. A composition helper now connects the real Demand `strategy.prepare()`,
 read-only OpenCode V2 SQLite evidence, and the WASIX v1 durable metadata file.
-The exclusive Host lock, stopped-process proof, and actual runtime lifetime
-remain caller-owned; unknown schemas still block startup. See
+The stopped-process proof and Demand Writer lifetime remain caller-owned.
+An opt-in SQLite startup gate now serializes cooperating launchers across
+processes (`opencode-startup-lock init` / `opencode-preflight --lock-db`);
+unknown schemas still block startup. See
 [`docs/usage.md`](docs/usage.md#external-startup-restore-preflight-opt-in).
 
 ## Scope

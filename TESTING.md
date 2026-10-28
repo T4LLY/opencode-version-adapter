@@ -103,3 +103,7 @@ Startup authorities: `node --test .tmp-test/tests/startup/real-authorities.test.
 (after `npm run test:compile`). Confirms stopped-Host OpenCode SQLite evidence,
 WASIX file validity and Demand `prepare()` ordering; this test does not start
 the real OpenCode host or substitute for Windows/Linux restart E2E.
+
+Startup gate: `npm run test:startup-lock` covers real inter-process
+SQLite exclusion, explicit initialization, crash release and CLI admission.
+Linux coverage does not establish Windows/ProjFS Host startup behavior.

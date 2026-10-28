@@ -116,3 +116,30 @@ state or a fabricated empty store MUST NOT replace persisted evidence.
 
 - **WHEN** the trusted stopped-Host inspector rejects the state or the OpenCode V2 reader reports interrupted Sessions
 - **THEN** strict mode SHALL block before invoking Demand's prepare operation
+
+
+### Requirement: Cooperating external launchers shall use an explicitly initialized OS-backed gate
+
+OVA SHALL offer an opt-in local SQLite sidecar that serializes cooperating
+preflight launchers with an exclusive OS-backed transaction held until the
+Host child exits. Gate creation SHALL be explicit; startup MUST NOT create,
+replace or repair a missing or invalid gate. The gate SHALL NOT be presented
+as proof that independently launched OpenCode processes cannot bypass it.
+
+#### Scenario: Another launcher already owns the gate
+
+- **WHEN** a second cooperating launcher attempts startup while the first owns the gate
+- **THEN** the second SHALL refuse launch before invoking Demand restore or Host
+- **AND** the first SHALL retain ownership until its child Host exits
+
+#### Scenario: Launcher crashes or the gate is invalid
+
+- **WHEN** an owner process terminates unexpectedly
+- **THEN** the OS-backed lock SHALL become available to the next cooperating launcher
+- **AND** when the gate is absent, corrupt or symlinked, preflight SHALL refuse launch without implicit repair
+
+#### Scenario: CLI adds the gate to a trusted composition
+
+- **WHEN** `--lock-db` identifies a valid, initialized gate
+- **THEN** the CLI SHALL hold it for the full preflight and Host lifetime
+- **AND** the composition's existing exclusive callback and stopped-Host inspection remain mandatory
