@@ -23,6 +23,7 @@ const support = {
   [CAPABILITIES.subagentDepth]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.workspaceRegistration]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.worktreeRegistration]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.worktreeOperations]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.locationSessionCreation]: CAPABILITY_SUPPORT.unsupported,

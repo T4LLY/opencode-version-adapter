@@ -108,6 +108,13 @@ export {
 } from "./contract/location-session-creation.js";
 
 export {
+  type WorktreeHostCreateRequest,
+  type WorktreeHostRemoveRequest,
+  type WorktreeHostEntry,
+  type WorktreeHostOperations,
+} from "./contract/worktree-operations.js";
+
+export {
   type WorktreeCreateInput,
   type WorktreeCreateResult,
   type WorktreeListEntry,

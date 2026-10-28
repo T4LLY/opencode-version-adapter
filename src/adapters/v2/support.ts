@@ -24,6 +24,7 @@ export const OPEN_CODE_V2_CAPABILITY_SUPPORT = Object.freeze({
   [CAPABILITIES.subagentDepth]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.workspaceRegistration]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.worktreeRegistration]: CAPABILITY_SUPPORT.native,
+  [CAPABILITIES.worktreeOperations]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.workspaceCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.rootSessionCreation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.locationSessionCreation]: CAPABILITY_SUPPORT.native,

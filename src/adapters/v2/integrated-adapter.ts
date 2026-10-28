@@ -9,6 +9,7 @@ import { createV2SessionIntegration } from "./integration/session.js";
 import { createV2ToolIntegration } from "./integration/tool.js";
 import { createV2WorkspaceIntegration } from "./integration/workspace.js";
 import type { V2WorktreeRegistrationContext } from "./capabilities/worktree-registration.js";
+import type { V2WorktreeOperationsContext } from "./capabilities/worktree-operations.js";
 import type { V2SessionHookContext } from "./session-model.js";
 import type { V2LocationSessionCreationContext } from "./capabilities/location-session-creation.js";
 import type { V2SessionInspectionContext } from "./capabilities/session-inspection.js";
@@ -32,7 +33,8 @@ export type V2IntegratedContext = V2HostEventContext &
   V2ToolHookContext &
   V2CustomToolRegistrationContext &
   V2AgentContext &
-  V2WorktreeRegistrationContext;
+  V2WorktreeRegistrationContext &
+  V2WorktreeOperationsContext;
 
 /**
  * Consumer-owned semantic handlers for the supported v2 capabilities.

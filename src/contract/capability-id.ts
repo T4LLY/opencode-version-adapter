@@ -16,6 +16,7 @@ export const CAPABILITIES = Object.freeze({
   subagentDepth: "subagent-depth",
   workspaceRegistration: "workspace-registration",
   worktreeRegistration: "worktree-registration",
+  worktreeOperations: "worktree-operations",
   workspaceCreation: "workspace-creation",
   rootSessionCreation: "root-session-creation",
   locationSessionCreation: "location-session-creation",

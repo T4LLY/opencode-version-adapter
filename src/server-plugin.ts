@@ -11,6 +11,7 @@ import type { WorkspaceCreator } from "./contract/workspace-creation.js";
 import type { RootSessionCreator } from "./contract/root-session-creation.js";
 import type { LocationSessionCreator } from "./contract/location-session-creation.js";
 import type { SessionInspector } from "./contract/session-inspection.js";
+import type { WorktreeHostOperations } from "./contract/worktree-operations.js";
 import type { SessionTopology } from "./contract/session-topology.js";
 import type { SessionNotificationDelivery } from "./contract/session-notification-delivery.js";
 import {
@@ -31,6 +32,7 @@ import type { V2CustomToolNamespace } from "./adapters/v2/capabilities/custom-to
 import { createV2SessionNotificationDelivery } from "./adapters/v2/capabilities/session-notification-delivery.js";
 import { createV2LocationSessionCreator } from "./adapters/v2/capabilities/location-session-creation.js";
 import { createV2SessionInspector } from "./adapters/v2/capabilities/session-inspection.js";
+import { createV2WorktreeHostOperations } from "./adapters/v2/capabilities/worktree-operations.js";
 
 /**
  * Generation-independent semantic bindings accepted by the candidate server
@@ -43,6 +45,7 @@ export interface OpenCodeServerBindingsContext {
   readonly workspaceCreation?: WorkspaceCreator;
   readonly rootSessionCreation?: RootSessionCreator;
   readonly locationSessionCreation?: LocationSessionCreator;
+  readonly worktreeOperations?: WorktreeHostOperations;
   readonly sessionInspection?: SessionInspector;
   readonly sessionTopology?: SessionTopology;
   readonly sessionNotificationDelivery?: SessionNotificationDelivery;
@@ -161,6 +164,11 @@ export function createOpenCodeServerPlugin(
       )
         ? createV2LocationSessionCreator(v2Context)
         : undefined;
+      const worktreeOperations = options.requiredCapabilities.includes(
+        CAPABILITIES.worktreeOperations,
+      )
+        ? createV2WorktreeHostOperations(v2Context)
+        : undefined;
       const sessionInspection = options.requiredCapabilities.includes(
         CAPABILITIES.sessionInspection,
       )
@@ -173,6 +181,7 @@ export function createOpenCodeServerPlugin(
         : undefined;
       if (
         (locationSessionCreation !== undefined ||
+          worktreeOperations !== undefined ||
           sessionInspection !== undefined ||
           sessionNotificationDelivery !== undefined) &&
         options.createBindings === undefined
@@ -190,6 +199,7 @@ export function createOpenCodeServerPlugin(
         sessionInspection,
         undefined,
         sessionNotificationDelivery,
+        worktreeOperations,
       );
       const v2 = createV2ServerDefinition<V2IntegratedContext>({
         id: options.id,
@@ -211,6 +221,7 @@ async function resolveBindings(
   sessionInspection?: SessionInspector,
   sessionTopology?: SessionTopology,
   sessionNotificationDelivery?: SessionNotificationDelivery,
+  worktreeOperations?: WorktreeHostOperations,
 ): Promise<OpenCodeServerBindings> {
   if (options.createBindings !== undefined) {
     return await options.createBindings({
@@ -220,6 +231,7 @@ async function resolveBindings(
       ...(locationSessionCreation === undefined
         ? {}
         : { locationSessionCreation }),
+      ...(worktreeOperations === undefined ? {} : { worktreeOperations }),
       ...(sessionInspection === undefined ? {} : { sessionInspection }),
       ...(sessionTopology === undefined ? {} : { sessionTopology }),
       ...(sessionNotificationDelivery === undefined
