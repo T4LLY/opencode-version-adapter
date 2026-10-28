@@ -198,3 +198,34 @@ this reason, true fail-closed behavior requires a controlled launch topology
 and a reliable offline Host persistence reader. Without both, do not claim
 complete safe automatic startup. OpenCode V1 uses different Workspace/Session
 contracts; the Worktree-specific offline match described here is for V2.
+
+### Real Demand/WASIX startup authorities (opt-in)
+
+`createOpenCodeV2DemandWasixStartupAuthorities` wires the actual Demand
+`createDemandPersistentWorktreeStrategy(...).prepare()` into the stopped-Host
+preflight, alongside the OpenCode V2 read-only SQLite reader and the
+`wasix-isolate` 0.1.10 versioned durable metadata file. This helper is
+structural: it does not install a Demand or WASIX dependency, initialize their
+stores, or create a Host session. Use it in a trusted `--composition` module:
+
+```js
+import { createOpenCodeV2DemandWasixStartupAuthorities } from "@t4lly/opencode-version-adapter"
+
+// `strategy` is the real, already configured Demand persistent Worktree strategy.
+// `withExclusiveStartup` and `inspectStoppedHost` MUST be implemented by the
+// trusted local launcher; a stub / always-stopped check is unsafe.
+export const startupPreflight = createOpenCodeV2DemandWasixStartupAuthorities({
+  database: { databasePath, projectId, sourceDirectory },
+  wasixMetadataPath, demand: strategy, strategyId: strategy.id, backendId: "demand",
+  withExclusiveStartup, inspectStoppedHost,
+})
+```
+
+The WASIX metadata path MUST point to the **same** durable store that was
+used for all native Worktree adoptions/activations, not a separately generated
+snapshot. The Host must be stopped and competing launchers excluded before
+reading. Unknown suspension evidence, missing metadata, or uncheckpointed
+Worktrees block launch. Explicit bootstrap cannot recover lost metadata.
+The startup lock covers launch; the WASIX mutation lock must not deadlock
+normal Host writes. This is opt-in: direct OpenCode executable launches can
+bypass it, and the Host still needs post-start Session admission reconciliation.

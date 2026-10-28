@@ -90,3 +90,29 @@ remain mandatory external prerequisites.
 - **WHEN** the supported Node runtime does not supply `node:sqlite`
 - **THEN** importing ordinary OVA APIs still works
 - **AND** invoking the offline SQLite reader fails closed
+
+### Requirement: Durable WASIX state and Demand strategy shall compose with stopped-Host evidence
+
+OVA SHALL expose a trusted opt-in composition that invokes the actual supplied
+Demand persistent Worktree strategy `prepare()` and reads WASIX's versioned
+durable isolation records, as well as OpenCode V2's saved Worktree and global
+interrupted Session evidence. The caller SHALL retain responsibility for
+exclusive startup coordination and proving the Host is stopped. WASIX memory
+state or a fabricated empty store MUST NOT replace persisted evidence.
+
+#### Scenario: All three authorities agree
+
+- **WHEN** the stopped Host is exclusively owned, Sessions are safe to start, and Demand prepares checkpointed Writers
+- **AND** the Host strategy inventory and WASIX durable staged ACTIVE records agree
+- **THEN** the preflight MAY launch the Host through the existing gate
+- **AND** live WASIX Session admission reconciliation is still required
+
+#### Scenario: WASIX state is missing or malformed
+
+- **WHEN** the durable metadata file is absent, symlinked, has an unknown schema, or contains conflicting Worktree identities
+- **THEN** the preflight SHALL refuse launch without repairing or auto-adopting it
+
+#### Scenario: Host is running or interruption evidence is unsafe
+
+- **WHEN** the trusted stopped-Host inspector rejects the state or the OpenCode V2 reader reports interrupted Sessions
+- **THEN** strict mode SHALL block before invoking Demand's prepare operation

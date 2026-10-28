@@ -97,3 +97,9 @@ callback invocation and disposal on an actual V2 host. It does **not** prove
 model-visible `Tool.snapshot()` materialization or host-dispatched invalid tool
 calls. Those require a separate model-backed Session test and must not be
 reported as passing from these tests alone.
+
+
+Startup authorities: `node --test .tmp-test/tests/startup/real-authorities.test.js`
+(after `npm run test:compile`). Confirms stopped-Host OpenCode SQLite evidence,
+WASIX file validity and Demand `prepare()` ordering; this test does not start
+the real OpenCode host or substitute for Windows/Linux restart E2E.

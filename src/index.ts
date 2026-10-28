@@ -169,3 +169,6 @@ export {
   createOpenCodeV2OfflineReaders,
   type OpenCodeV2OfflineDatabaseOptions, type OpenCodeV2OfflineReaders,
 } from "./startup/opencode-v2-offline.js";
+
+export { createWasixOfflineMetadataReader } from "./startup/wasix-offline.js";
+export { createOpenCodeV2DemandWasixStartupAuthorities, type DemandStartupPreparer } from "./startup/real-authorities.js";

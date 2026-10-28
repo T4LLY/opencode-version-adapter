@@ -12,3 +12,6 @@
 - [x] Refuse missing, conflicting and unsupported offline Host database schemas.
 - [x] Test suspended Sessions from other projects and end-to-end preflight admission.
 - [ ] Verify the exact Host DB schema on the supported installed OpenCode V2 executable(s).
+
+- [x] Compose real Demand strategy preparation, persisted WASIX v1 metadata, and stopped-Host V2 SQLite readers.
+- [ ] Wire the production startup launcher, OS-level Host exclusion and post-start WASIX Session admission; prove Windows/Linux restart and crash E2E.
