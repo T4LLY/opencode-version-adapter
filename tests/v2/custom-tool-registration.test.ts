@@ -132,6 +132,133 @@ async function main(): Promise<void> {
   controller.abort();
   assert(controller.signal.aborted === true, "forwarded host signal must reflect later cancellation");
 
+  type NativePermissionRequest = {
+    readonly sessionID: string;
+    readonly agent: string;
+    readonly action: string;
+    readonly resources: readonly string[];
+    readonly save: readonly string[];
+    readonly metadata: Readonly<Record<string, unknown>>;
+  };
+  const permissionPatterns = ["src/**"];
+  const savePatterns = ["src/safe/**"];
+  const permissionMetadata = { reason: "write source" };
+  const nativeRequests: NativePermissionRequest[] = [];
+  const nativeReceivers: unknown[] = [];
+  const releaseAssertions: (() => void)[] = [];
+  const nativePermission = {
+    assert(this: unknown, request: NativePermissionRequest) {
+      nativeReceivers.push(this);
+      nativeRequests.push(request);
+      return new Promise<void>((resolve) => releaseAssertions.push(resolve));
+    },
+  };
+  let bridgeTool: V2ToolInfo | undefined;
+  let completedPermissionTools = 0;
+  const completionCount = () => completedPermissionTools;
+  const permissionBridge = createV2CustomToolRegistrationCapability({
+    guarded: {
+      description: "guarded",
+      args: { optional: { type: "string", optional: true } },
+      async execute(args, context) {
+        assert(args.optional === undefined, "registered permission tool must retain optional arguments");
+        await context.requestPermission?.({
+          permission: "filesystem",
+          patterns: permissionPatterns,
+          always: savePatterns,
+          metadata: permissionMetadata,
+        });
+        completedPermissionTools++;
+        return "permitted";
+      },
+    },
+  });
+  const permissionCleanup = await permissionBridge.install({
+    permission: nativePermission,
+    tool: {
+      transform(callback) {
+        callback({ add(tool) { bridgeTool = tool; } });
+        return { dispose() {} };
+      },
+    },
+  });
+  assert(bridgeTool !== undefined, "permission bridge tool must be registered through ToolEditor.add");
+  assert(bridgeTool.input.safeParse({}).success, "permission bridge must retain optional native arguments");
+
+  const firstPermissionRun = bridgeTool.execute({}, {
+    sessionID: "permission-session-1", messageID: "message-1", agent: "agent-1", id: "permission-call-1",
+  });
+  const secondPermissionRun = bridgeTool.execute({}, {
+    sessionID: "permission-session-2", messageID: "message-2", agent: "agent-2", id: "permission-call-2",
+  });
+  assert(nativeRequests.length === 2, "each registered tool call must invoke native permission.assert");
+  assert(nativeReceivers.every((receiver) => receiver === nativePermission), "native assertion receiver binding must be preserved");
+  assert(nativeRequests[0]?.sessionID === "permission-session-1", "permission bridge must use the actual first session");
+  assert(nativeRequests[0]?.agent === "agent-1", "permission bridge must use the actual first agent");
+  assert(nativeRequests[1]?.sessionID === "permission-session-2", "permission bridge must use the actual second session");
+  assert(nativeRequests[1]?.agent === "agent-2", "permission bridge must use the actual second agent");
+  for (const request of nativeRequests) {
+    assert(request.action === "filesystem", "normalized permission must map to native action");
+    assert(request.resources === permissionPatterns, "normalized patterns must map without cloning to native resources");
+    assert(request.save === savePatterns, "normalized always patterns must map without cloning to native save");
+    assert(request.metadata === permissionMetadata, "permission metadata must be preserved without cloning");
+  }
+  assert(completionCount() === 0, "registered tool execution must await native permission.assert");
+  releaseAssertions[0]!();
+  await firstPermissionRun;
+  assert(completionCount() === 1, "first tool execution must resume after its assertion resolves");
+  assert(completionCount() === 1, "second tool execution must remain pending until its assertion resolves");
+  releaseAssertions[1]!();
+  await secondPermissionRun;
+  assert(completionCount() === 2, "second tool execution must resume after its assertion resolves");
+  await permissionCleanup?.();
+
+  const blockedCause = Object.assign(new Error("permission blocked"), { _tag: "Permission.BlockedError" });
+  const correctedCause = Object.assign(new Error("permission corrected"), { _tag: "Permission.CorrectedError" });
+  const blockedToolError = Object.assign(new Error("tool denied"), { _tag: "Tool.Error", error: blockedCause });
+  const correctedToolError = Object.assign(new Error("tool corrected"), { _tag: "Tool.Error", error: correctedCause });
+  const unexpectedFailure = new Error("permission host failed");
+  const permissionFailures: unknown[] = [blockedToolError, correctedToolError, unexpectedFailure];
+  let failureTool: V2ToolInfo | undefined;
+  const failureBridge = createV2CustomToolRegistrationCapability({
+    guarded: {
+      description: "guarded",
+      args: {},
+      async execute(_args, context) {
+        await context.requestPermission?.({
+          permission: "filesystem", patterns: ["*"], always: ["*"], metadata: {},
+        });
+        return "unreachable";
+      },
+    },
+  });
+  const failureCleanup = await failureBridge.install({
+    permission: {
+      async assert() {
+        throw permissionFailures.shift();
+      },
+    },
+    tool: {
+      transform(callback) {
+        callback({ add(tool) { failureTool = tool; } });
+        return { dispose() {} };
+      },
+    },
+  });
+  assert(failureTool !== undefined, "failure bridge tool must be registered through ToolEditor.add");
+  for (const failure of [blockedToolError, correctedToolError, unexpectedFailure]) {
+    let observedFailure: unknown;
+    try {
+      await failureTool.execute({}, {
+        sessionID: "failure-session", messageID: "message", agent: "agent", id: "failure-call",
+      });
+    } catch (error) {
+      observedFailure = error;
+    }
+    assert(observedFailure === failure, "permission and unexpected failures must propagate by identity");
+  }
+  await failureCleanup?.();
+
   // Cancellation only informs cooperative consumers; OVA does not terminate their promises.
   let observedWhileRunning: AbortSignal | undefined;
   const waiting = createV2CustomToolRegistrationCapability({
@@ -227,6 +354,17 @@ async function main(): Promise<void> {
     invalidHost = error instanceof InvalidHostContextError;
   }
   assert(invalidHost, "v2 custom-tool registration must fail closed without tool.transform");
+
+  let malformedPermissionRejected = false;
+  try {
+    await createV2CustomToolRegistrationCapability({}).install({
+      permission: { assert: false },
+      tool: { transform() { throw new Error("malformed permission must fail before transform"); } },
+    });
+  } catch (error) {
+    malformedPermissionRejected = error instanceof InvalidHostContextError;
+  }
+  assert(malformedPermissionRejected, "v2 must fail closed when a provided permission API is malformed");
 }
 
 void main();

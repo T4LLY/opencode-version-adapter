@@ -18,6 +18,17 @@ Import the stable contract from the package root. `createOpenCodeServerPlugin` c
 
 See [`docs/usage.md`](docs/usage.md) for integration guidelines and recommended usage patterns.
 
+Registered V2 tools can request permission through the existing normalized
+`requestPermission` channel when the Host supplies plugin-level
+`permission.assert`. The adapter captures that API at setup and sends the
+actual executing Session and agent identity, mapping `permission/patterns/always`
+to `action/resources/save`. Native assertion failures propagate unchanged;
+consumers remain responsible for distinguishing denials from operational errors.
+An absent channel remains absent, and a malformed supplied API fails setup.
+Existing policy may allow an assertion without a prompt: this bridge does not
+guarantee a fresh one-shot user interaction. The mapping is verified against
+OpenCode 2.1.4; older V2 hosts without this API retain fail-closed behavior.
+
 For applications that support more than one harness, see [`docs/harnesses.md`](docs/harnesses.md).
 
 ## Startup preflight

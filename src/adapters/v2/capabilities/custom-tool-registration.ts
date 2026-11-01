@@ -4,6 +4,7 @@ import type {
   CustomToolArgument,
   CustomToolDefinition,
   CustomToolExecutionContext,
+  CustomToolPermissionRequest,
   CustomToolRegistration,
   CustomToolResult,
 } from "../../../contract/custom-tool.js";
@@ -60,6 +61,9 @@ export interface V2ToolTransformRegistration {
 }
 
 export interface V2CustomToolRegistrationContext {
+  readonly permission?: {
+    readonly assert?: unknown;
+  } | null;
   readonly tool?: {
     transform?(
       callback: (editor: V2ToolEditor) => void,
@@ -93,12 +97,38 @@ function argumentSchema(input: CustomToolArgument): ZodType {
   return schema;
 }
 
-function executionContext(context: V2CustomToolContext): CustomToolExecutionContext {
+interface V2PermissionAssertionInput {
+  readonly sessionID: string;
+  readonly agent: string;
+  readonly action: string;
+  readonly resources: readonly string[];
+  readonly save: readonly string[];
+  readonly metadata: Readonly<Record<string, unknown>>;
+}
+
+function executionContext(
+  context: V2CustomToolContext,
+  permission?: { readonly receiver: object; readonly assert: (input: V2PermissionAssertionInput) => unknown },
+): CustomToolExecutionContext {
   return Object.freeze({
     sessionID: context.sessionID,
     messageID: context.messageID,
     agent: context.agent,
     ...(context.signal === undefined ? {} : { abort: context.signal }),
+    ...(permission === undefined
+      ? {}
+      : {
+          async requestPermission(request: CustomToolPermissionRequest) {
+            await Reflect.apply(permission.assert, permission.receiver, [{
+              sessionID: context.sessionID,
+              agent: context.agent,
+              action: request.permission,
+              resources: request.patterns,
+              save: request.always,
+              metadata: request.metadata,
+            }]);
+          },
+        }),
   });
 }
 
@@ -132,6 +162,7 @@ function toV2ToolInfo(
   name: string,
   definition: CustomToolDefinition,
   namespace?: V2CustomToolNamespace,
+  permission?: { readonly receiver: object; readonly assert: (input: V2PermissionAssertionInput) => unknown },
 ): V2ToolInfo {
   const args: Record<string, ZodType> = {};
   for (const [argumentName, schema] of Object.entries(definition.args)) {
@@ -147,7 +178,7 @@ function toV2ToolInfo(
       input: Readonly<Record<string, unknown>>,
       context: V2CustomToolContext,
     ) {
-      return toV2Result(await definition.execute(input, executionContext(context)));
+      return toV2Result(await definition.execute(input, executionContext(context, permission)));
     },
   });
 }
@@ -160,6 +191,22 @@ export function createV2CustomToolRegistrationCapability(
   return {
     capability: CAPABILITIES.customToolRegistration,
     async install(context) {
+      const nativePermission = context.permission;
+      let permission: { readonly receiver: object; readonly assert: (input: V2PermissionAssertionInput) => unknown } | undefined;
+      if (nativePermission !== undefined) {
+        if (
+          nativePermission === null
+          || typeof nativePermission !== "object"
+          || typeof nativePermission.assert !== "function"
+        ) {
+          throw new InvalidHostContextError("OpenCode v2 permission.assert is unavailable or invalid");
+        }
+        permission = {
+          receiver: nativePermission,
+          assert: nativePermission.assert as (input: V2PermissionAssertionInput) => unknown,
+        };
+      }
+
       const tool = context.tool;
       if (tool === undefined || typeof tool.transform !== "function") {
         throw new InvalidHostContextError(
@@ -168,7 +215,7 @@ export function createV2CustomToolRegistrationCapability(
       }
 
       const planned = Object.entries(registration).map(([name, definition]) =>
-        toV2ToolInfo(name, definition, namespace),
+        toV2ToolInfo(name, definition, namespace, permission),
       );
       const handle = await tool.transform((editor) => {
         if (namespace !== undefined) {
