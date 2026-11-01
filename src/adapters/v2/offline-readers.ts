@@ -1,11 +1,16 @@
 import { isAbsolute } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { StartupPreflightError, type InterruptedSessions, type PersistedHostWorktree } from "./preflight.js";
+import {
+  OfflineHostInspectionError,
+  type InterruptedSessions,
+  type PersistedHostWorktree,
+} from "../../contract/offline-host.js";
 
 /**
  * Read-only, version-checked evidence from a STOPPED OpenCode V2 Host.
- * These readers never start the Host, alter its database or acquire a Host lock.
- * The caller must hold the external startup lock and verify that the Host is stopped.
+ * These readers only normalize OpenCode's own persisted schema across V2
+ * releases. They never start the Host, alter its database or acquire a lock,
+ * and they make no admission decision; startup policy belongs to the caller.
  */
 export interface OpenCodeV2OfflineDatabaseOptions {
   readonly databasePath: string;
@@ -23,14 +28,14 @@ export interface OpenCodeV2OfflineReaders {
 
 function requireString(value: string, name: string): string {
   if (typeof value !== "string" || !value.trim()) {
-    throw new StartupPreflightError(`${name} is required`);
+    throw new OfflineHostInspectionError(`${name} is required`);
   }
   return value;
 }
 
 function requireAbsolute(value: string, name: string): string {
   const result = requireString(value, name);
-  if (!isAbsolute(result)) throw new StartupPreflightError(`${name} must be absolute`);
+  if (!isAbsolute(result)) throw new OfflineHostInspectionError(`${name} must be absolute`);
   return result;
 }
 
@@ -47,7 +52,7 @@ async function openReadOnly(path: string): Promise<DatabaseSync> {
     const { DatabaseSync } = await import("node:sqlite");
     return new DatabaseSync(path, { readOnly: true });
   } catch (cause) {
-    throw new StartupPreflightError("OpenCode V2 database cannot be opened read-only", { cause });
+    throw new OfflineHostInspectionError("OpenCode V2 database cannot be opened read-only", { cause });
   }
 }
 
@@ -57,10 +62,10 @@ function getSavedRecords(db: DatabaseSync, table: "worktree" | "project_director
   return rows.map((row) => {
     if (typeof row.directory !== "string" || !isAbsolute(row.directory) ||
         (row.strategy !== null && typeof row.strategy !== "string")) {
-      throw new StartupPreflightError(`Malformed ${table} record in OpenCode database`);
+      throw new OfflineHostInspectionError(`Malformed ${table} record in OpenCode database`);
     }
     // A null strategy is the Host's default/non-Demand strategy. Retain it
-    // so verifyOfflineWorktreeReadiness can ignore other registered owners.
+    // so callers can ignore other registered owners.
     return { directory: row.directory, strategy: row.strategy ?? "" } as PersistedHostWorktree;
   });
 }
@@ -88,7 +93,7 @@ export function createOpenCodeV2OfflineReaders(options: OpenCodeV2OfflineDatabas
           WHERE parent_id IS NULL AND time_suspended IS NOT NULL LIMIT 1`).get();
         return record === undefined ? "none" : "present";
       } catch (cause) {
-        throw new StartupPreflightError("OpenCode V2 interrupted Session inspection failed", { cause });
+        throw new OfflineHostInspectionError("OpenCode V2 interrupted Session inspection failed", { cause });
       } finally {
         db.close();
       }
@@ -97,27 +102,27 @@ export function createOpenCodeV2OfflineReaders(options: OpenCodeV2OfflineDatabas
       const db = await openReadOnly(databasePath);
       try {
         if (!hasColumns(db, "project", ["id", "worktree"])) {
-          throw new StartupPreflightError("Unsupported OpenCode V2 project schema");
+          throw new OfflineHostInspectionError("Unsupported OpenCode V2 project schema");
         }
         const project = db.prepare("SELECT worktree FROM project WHERE id = ?").get(projectId) as
           { worktree: unknown } | undefined;
         if (project === undefined || project.worktree !== sourceDirectory) {
-          throw new StartupPreflightError("OpenCode project identity/source directory mismatch");
+          throw new OfflineHostInspectionError("OpenCode project identity/source directory mismatch");
         }
         const modern = hasColumns(db, "worktree", ["project_id", "directory", "strategy"]);
         const legacy = hasColumns(db, "project_directory", ["project_id", "directory", "strategy"]);
         if (!modern && !legacy) {
-          throw new StartupPreflightError("Unsupported OpenCode V2 persisted Worktree inventory schema");
+          throw new OfflineHostInspectionError("Unsupported OpenCode V2 persisted Worktree inventory schema");
         }
         const modernRows = modern ? getSavedRecords(db, "worktree", projectId) : undefined;
         const legacyRows = legacy ? getSavedRecords(db, "project_directory", projectId) : undefined;
         if (modernRows && legacyRows && !sameRecords(modernRows, legacyRows)) {
-          throw new StartupPreflightError("Conflicting OpenCode V2 persisted Worktree inventories");
+          throw new OfflineHostInspectionError("Conflicting OpenCode V2 persisted Worktree inventories");
         }
         return Object.freeze(modernRows ?? legacyRows ?? []);
       } catch (cause) {
-        if (cause instanceof StartupPreflightError) throw cause;
-        throw new StartupPreflightError("OpenCode V2 persisted Worktree inspection failed", { cause });
+        if (cause instanceof OfflineHostInspectionError) throw cause;
+        throw new OfflineHostInspectionError("OpenCode V2 persisted Worktree inspection failed", { cause });
       } finally {
         db.close();
       }

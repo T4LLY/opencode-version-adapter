@@ -14,26 +14,14 @@ await checkBoundaries(fileURLToPath(new URL("..", import.meta.url)), [
     name: "no persistent state",
     directory: "src",
     forbidSpecifiers: [/^node:sqlite$/],
-    // opencode-v2-offline.ts only opens OpenCode's own database read-only per Host version.
-    allow: [
-      "src/startup/opencode-v2-offline.ts",
-      // Known violation, removed when Phase 4 moves the startup lock out of OVA.
-      "src/startup/sqlite-startup-lock.ts",
-    ],
+    // The V2 offline readers only open OpenCode's own database read-only per Host version.
+    allow: ["src/adapters/v2/offline-readers.ts"],
     reason: "OVA must not own databases, locks or other persistent state",
   },
   {
     name: "no admission policy modules",
     directory: "src",
-    // The policy modules themselves are deleted in Phase 4.
-    exclude: [
-      "src/startup/preflight.ts", "src/startup/real-authorities.ts",
-      "src/startup/wasix-offline.ts", "src/startup/sqlite-startup-lock.ts",
-    ],
-    forbidSpecifiers: [/(^|\/)(preflight|real-authorities|wasix-offline|sqlite-startup-lock)\.js$/],
-    // Known violations: index.ts re-exports the policy and the offline reader
-    // borrows preflight types; both are fixed in Phase 4.
-    allow: ["src/index.ts", "src/startup/opencode-v2-offline.ts"],
-    reason: "startup admission policy belongs to demand-runtime/opencode",
+    forbidSpecifiers: [/(^|\/)startup\//],
+    reason: "startup admission policy belongs to the consumer (for Demand: demand-runtime/opencode)",
   },
 ])

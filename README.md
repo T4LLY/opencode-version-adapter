@@ -31,18 +31,15 @@ OpenCode 2.1.4; older V2 hosts without this API retain fail-closed behavior.
 
 For applications that support more than one harness, see [`docs/harnesses.md`](docs/harnesses.md).
 
-## Startup preflight
+## Offline Host readers
 
-An opt-in `opencode-preflight` wrapper and `runStartupPreflight()` API support
-external, fail-closed restoration before OpenCode V2 Host startup.
-OpenCode V2 now has a read-only SQLite reader for saved Worktrees and globally
-suspended Sessions. A composition helper now connects the real Demand `strategy.prepare()`,
-read-only OpenCode V2 SQLite evidence, and the WASIX v1 durable metadata file.
-The stopped-process proof and Demand Writer lifetime remain caller-owned.
-An opt-in SQLite startup gate now serializes cooperating launchers across
-processes (`opencode-startup-lock init` / `opencode-preflight --lock-db`);
-unknown schemas still block startup. See
-[`docs/usage.md`](docs/usage.md#external-startup-restore-preflight-opt-in).
+`createOpenCodeV2OfflineReaders()` reads a **stopped** OpenCode V2 Host's own
+database read-only and normalizes it across V2 releases: the saved Worktree
+inventory and whether root Sessions would auto-resume. Unknown schemas are
+reported as unknown or fail with `OfflineHostInspectionError`, never as empty.
+The readers make no admission decision. Startup admission, launch gates and
+Host lifetime belong to the consumer (for Demand: `demand-runtime/opencode`).
+See [`docs/usage.md`](docs/usage.md#opencode-v2-offline-sqlite-evidence).
 
 ## Scope
 
@@ -53,12 +50,3 @@ Applications that support multiple harnesses should wrap it behind a higher-leve
 ## License
 
 MIT
-
-**Detached Host Writer limitation (0.4.10):** `opencode-preflight` launches an
-external child process; Demand Writer leases restored in the parent process are
-not inherited by the child. The CLI now refuses external launch whenever
-`prepare()` returns any restored persistent Worktree, even if all inventories
-agree. `restore-only` remains a diagnostic operation, **not** a handoff or
-persistent Host admission. Embedding the Host and Demand lifecycle into one
-trusted process or supplying a separately verified Writer handoff is required
-before a nonempty persistent Worktree inventory can be launched safely.

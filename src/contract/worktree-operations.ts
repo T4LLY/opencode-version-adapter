@@ -19,7 +19,7 @@ export interface WorktreeHostEntry {
   readonly strategy: string;
 }
 
-/** Host operation results do not imply Demand ownership or a completed WASIX adoption. */
+/** Host operation results do not imply ownership or adoption by any consumer. */
 export interface WorktreeHostOperations {
   create(input: WorktreeHostCreateRequest): Promise<{ readonly directory: string }>;
   list(projectId: string): Promise<readonly WorktreeHostEntry[]>;

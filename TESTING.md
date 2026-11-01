@@ -99,15 +99,6 @@ calls. Those require a separate model-backed Session test and must not be
 reported as passing from these tests alone.
 
 
-Startup authorities: `node --test .tmp-test/tests/startup/real-authorities.test.js`
-(after `npm run test:compile`). Confirms stopped-Host OpenCode SQLite evidence,
-WASIX file validity and Demand `prepare()` ordering; this test does not start
-the real OpenCode host or substitute for Windows/Linux restart E2E.
-
-Startup gate: `npm run test:startup-lock` covers real inter-process
-SQLite exclusion, explicit initialization, crash release and CLI admission.
-Linux coverage does not establish Windows/ProjFS Host startup behavior.
-
-Startup CLI additionally rejects a populated Demand restored inventory before
-spawning an external OpenCode Host. A test with an empty inventory verifies
-that the existing launch lock and stopped-Host checks still work.
+Offline readers: `npm run test:offline-readers` checks the read-only OpenCode V2
+SQLite readers against both saved-inventory schemas, unknown Session schemas
+and missing databases. Startup admission tests live in `demand-runtime`.

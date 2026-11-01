@@ -4,8 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createOpenCodeV2OfflineReaders } from "../../src/startup/opencode-v2-offline.js";
-import { runStartupPreflight } from "../../src/startup/preflight.js";
+import { createOpenCodeV2OfflineReaders } from "../../src/adapters/v2/offline-readers.js";
+import { OfflineHostInspectionError } from "../../src/contract/offline-host.js";
 
 const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
 const sqliteAvailable = nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 5);
@@ -75,23 +75,8 @@ sqliteTest("Missing database never becomes an empty inventory or no interrupted 
   await assert.rejects(reader.inspectInterruptedSessions(), /read-only/);
 });
 
-sqliteTest("Preflight integrates the actual read-only Host evidence before launch", async () => withDb(async (db, filename) => {
-  let launched = false;
-  const reader = readers(filename);
-  const options = {
-    mode: "strict" as const, sourceDirectory:source, strategyId:"demand-native", backendId:"demand",
-    withExclusiveStartup: async <T>(run:()=>Promise<T>) => run(),
-    inspectOfflineHost: async () => ({ process:"stopped" as const, exclusive:true, interruptedSessions:await reader.inspectInterruptedSessions() }),
-    restore: async () => [{id:"child", sourceDirectory:source,directory:child,hasCheckpoint:true}],
-    readPersistedHostWorktrees: () => reader.readPersistedHostWorktrees(),
-    readPersistedIsolations: async () => [{directory:child,backendId:"demand",lifecycle:"ACTIVE",visibility:"staged"}],
-    launch: async () => {launched = true;return 0;},
-  };
-  const result = await runStartupPreflight(options);
-  assert.equal(result.status,"launched");
-  assert.equal(launched,true);
-  launched = false;
-  db.prepare("INSERT INTO session_v2 VALUES (?,?,?)").run("suspended", null, 1770000000000);
-  await assert.rejects(runStartupPreflight(options), /Interrupted Sessions/);
-  assert.equal(launched,false);
-}));
+sqliteTest("Reader failures use the neutral offline inspection error", async () => {
+  const reader = readers(join(tmpdir(), "missing-ova-db-does-not-exist.db"));
+  await assert.rejects(reader.readPersistedHostWorktrees(), (error: unknown) =>
+    error instanceof OfflineHostInspectionError && error.code === "OFFLINE_HOST_INSPECTION_FAILED");
+});

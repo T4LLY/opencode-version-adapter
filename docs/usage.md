@@ -110,36 +110,7 @@ Do not assume that an unknown OpenCode release behaves like the latest supported
 
 New generation or version support should be based on the relevant upstream source/API contract and practical runtime verification. Unsupported required behavior should fail closed until compatibility is established.
 
-## External startup restore preflight (opt-in)
-
-OpenCode V2's Session auto-resume is not blocked by plugin `setup()`; a server
-plugin cannot supply a pre-process barrier. To opt into fail-closed startup,
-launch OpenCode through OVA's `opencode-preflight` binary after `npm run build`.
-This does **not** replace WASIX's post-start reconciliation or modify OpenCode.
-
-The `--composition` module is explicitly trusted application code (absolute,
-canonical `.mjs` path, no symlinks) exporting `startupPreflight`. It MUST supply:
-
-- `withExclusiveStartup(run)`: cross-process launcher lock spanning inspection,
-  restoration AND Host execution, and a guard against other launch paths;
-- `inspectOfflineHost()`: `{process: "stopped"|"running"|"unknown", exclusive:
-  boolean, interruptedSessions:"none"|"present"|"unknown"}`; must not start Host;
-- `restore()`: call Demand persistent Worktree `prepare()` under the necessary
-  Host quiescence guard and return `{id,sourceDirectory,directory,hasCheckpoint}`;
-- `readPersistedHostWorktrees()`: trusted **offline**, project-scoped Host persisted inventory
-  mapped to `{directory,strategy}` (not `operations.list()` on a running Host);
-- `readPersistedIsolations()`: trusted **offline**, source-scoped WASIX records mapped to
-  `{directory,backendId,lifecycle,visibility}`.
-
-It also declares canonical `sourceDirectory`, `strategyId` and `backendId`.
-`sourceDirectory` and every `directory` must use the same fully canonical path
-spelling across all three providers. Unknown/offline-inaccessible inventory is
-an error. For OpenCode V2, use `createOpenCodeV2OfflineReaders` for the
-version-checked, read-only SQLite Host and Session evidence. Do not substitute
-a fabricated snapshot of the last successful list.
-Providers must reject stale or untrustworthy records.
-
-### OpenCode V2 offline SQLite evidence
+## OpenCode V2 offline SQLite evidence
 
 `createOpenCodeV2OfflineReaders({ databasePath, projectId, sourceDirectory })`
 opens the OpenCode V2 database **read-only** and exposes
@@ -160,106 +131,16 @@ const saved = createOpenCodeV2OfflineReaders({
   projectId: "verified-project-id",
   sourceDirectory: "/canonical/project/source",
 });
-// Inside the trusted startup composition, with OpenCode STOPPED:
-// inspectOfflineHost: async () => ({
-//   process: await supervisor.getProcessState(),
-//   exclusive: supervisor.exclusiveLaunchGuardHeld(),
-//   interruptedSessions: await saved.inspectInterruptedSessions(),
-// }),
-// readPersistedHostWorktrees: () => saved.readPersistedHostWorktrees(),
+// Only while OpenCode is STOPPED:
+const interrupted = await saved.inspectInterruptedSessions(); // "none" | "present" | "unknown"
+const worktrees = await saved.readPersistedHostWorktrees();   // [{ directory, strategy }]
 ```
 
 Requires a Node.js runtime providing `node:sqlite` (Node 22.5+; Node 24
 recommended). The SQLite implementation loads lazily so regular OVA imports
 continue to support Node 20. These are **offline data readers only**: they do
-not detect running processes, acquire a cross-process lock, restore Demand,
-read WASIX metadata, or block alternate OpenCode launchers. The trusted
-composition must still supply those authorities. The database schema is
+not detect running processes, acquire a cross-process lock or block alternate
+OpenCode launchers, and they make no admission decision. Startup admission is
+the consumer's responsibility (for Demand: `demand-runtime/opencode`). The database schema is
 OpenCode-internal and may change; unsupported versions fail closed.
 
-Example commands (use a native executable, or `node` plus its actual entrypoint,
-not a Windows `.cmd` wrapper):
-
-```sh
-opencode-preflight --composition /absolute/trusted-preflight.mjs --mode strict -- opencode serve
-opencode-preflight --composition /absolute/trusted-preflight.mjs --mode restore-only
-opencode-preflight --composition /absolute/trusted-preflight.mjs --mode allow-resume -- opencode serve
-```
-
-`strict` denies known interrupted Sessions as well as unknown status.
-`allow-resume` is an explicit acceptance of **known** pending auto-resume and
-MUST NOT be used as an automatic fallback. `restore-only` restores physical
-Writers but never claims the Host is ready; it is suitable for manual repair.
-The lock stays held while the child Host process runs, so the composition's
-lock must not conflict with Demand's per-Writer lease.
-
-A separate OpenCode service or Desktop process can bypass the preflight. For
-this reason, true fail-closed behavior requires a controlled launch topology
-and a reliable offline Host persistence reader. Without both, do not claim
-complete safe automatic startup. OpenCode V1 uses different Workspace/Session
-contracts; the Worktree-specific offline match described here is for V2.
-
-### Real Demand/WASIX startup authorities (opt-in)
-
-`createOpenCodeV2DemandWasixStartupAuthorities` wires the actual Demand
-`createDemandPersistentWorktreeStrategy(...).prepare()` into the stopped-Host
-preflight, alongside the OpenCode V2 read-only SQLite reader and the
-`wasix-isolate` 0.1.10 versioned durable metadata file. This helper is
-structural: it does not install a Demand or WASIX dependency, initialize their
-stores, or create a Host session. Use it in a trusted `--composition` module:
-
-```js
-import { createOpenCodeV2DemandWasixStartupAuthorities } from "@t4lly/opencode-version-adapter"
-
-// `strategy` is the real, already configured Demand persistent Worktree strategy.
-// `withExclusiveStartup` and `inspectStoppedHost` MUST be implemented by the
-// trusted local launcher; a stub / always-stopped check is unsafe.
-export const startupPreflight = createOpenCodeV2DemandWasixStartupAuthorities({
-  database: { databasePath, projectId, sourceDirectory },
-  wasixMetadataPath, demand: strategy, strategyId: strategy.id, backendId: "demand",
-  withExclusiveStartup, inspectStoppedHost,
-})
-```
-
-The WASIX metadata path MUST point to the **same** durable store that was
-used for all native Worktree adoptions/activations, not a separately generated
-snapshot. The Host must be stopped and competing launchers excluded before
-reading. Unknown suspension evidence, missing metadata, or uncheckpointed
-Worktrees block launch. Explicit bootstrap cannot recover lost metadata.
-The startup lock covers launch; the WASIX mutation lock must not deadlock
-normal Host writes. This is opt-in: direct OpenCode executable launches can
-bypass it, and the Host still needs post-start Session admission reconciliation.
-
-
-### Serializing cooperating OpenCode launches (opt-in, OVA 0.4.9)
-
-The preflight launcher can hold a SQLite OS-backed `BEGIN IMMEDIATE` lock
-across **inspection, Demand restore, Host launch and the full child lifetime**.
-Create its dedicated local-disk sidecar database explicitly **once**:
-
-```powershell
-node .\bin\opencode-startup-lock.mjs init 'D:\State\opencode-startup-gate.db'
-node .\bin\opencode-preflight.mjs --composition 'D:\State\preflight.mjs' --mode strict --lock-db 'D:\State\opencode-startup-gate.db' -- 'D:\Tools\opencode.exe'
-```
-
-The directory must already exist and be protected from untrusted edits. The
-path must be absolute and canonical. Initializing an existing file is refused;
-startup will not create or repair a missing or invalid gate. The wrapper still
-invokes the composition's `withExclusiveStartup` inside the SQLite gate, so
-existing stronger guards remain in force. **All** cooperating OpenCode
-launchers must use **one identical sidecar path**. Competing launchers fail
-immediately, and an OS-killed owner releases its lock. Use a local filesystem;
-network filesystems are not supported by this guarantee.
-
-`--lock-db` does **not** prove that an independently launched Host/Desktop
-process is stopped, nor prevent such a process from bypassing the gate.
-`inspectStoppedHost` must still prove that separately. This does not alter
-OpenCode's auto-resume behavior. It also does not transfer Demand's live Writer
-leases from the preflight process into the child Host: the production
-composition must supply a verified Writer-lifetime and Host admission design
-before enabling real Worktree Sessions. The example above demonstrates the
-lock-enabled CLI interface, not a complete production composition.
-
-The SQLite API is optional on Node versions without `node:sqlite`; ordinary
-OVA imports remain usable. Running `--lock-db` or initializing the gate on
-an unsupported Node version fails closed.

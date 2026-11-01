@@ -1,6 +1,6 @@
 {
   "name": "@t4lly/opencode-version-adapter",
-  "version": "0.4.10",
+  "version": "0.5.0",
   "description": "Capability-driven compatibility boundary for OpenCode plugin API generations.",
   "type": "module",
   "main": "./dist/index.js",
@@ -14,21 +14,18 @@
   },
   "files": [
     "dist",
-    "bin",
     "docs",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "check": "node scripts/check-import-boundaries.mjs && tsc -p tsconfig.json",
-    "test:compile": "tsc -p tsconfig.test.json",
+    "test:compile": "node -e \"require('node:fs').rmSync('.tmp-test',{recursive:true,force:true})\" && tsc -p tsconfig.test.json",
     "test": "npm run test:compile && node scripts/run-compiled-tests.mjs",
     "prepack": "npm run build",
     "prepublishOnly": "npm run check && npm test",
-    "test:startup-cli": "npm run build && node --test scripts/test-startup-preflight-cli.mjs",
-    "test:startup-offline": "npm run test:compile && node --test .tmp-test/tests/startup/opencode-v2-offline.test.js",
-    "test:startup-lock": "npm run build && node --test scripts/test-startup-lock.mjs"
+    "test:offline-readers": "npm run test:compile && node --test .tmp-test/tests/v2/offline-readers.test.js"
   },
   "keywords": [
     "opencode",
@@ -46,9 +43,5 @@
   },
   "dependencies": {
     "zod": "^4.1.8"
-  },
-  "bin": {
-    "opencode-preflight": "./bin/opencode-preflight.mjs",
-    "opencode-startup-lock": "./bin/opencode-startup-lock.mjs"
   }
 }

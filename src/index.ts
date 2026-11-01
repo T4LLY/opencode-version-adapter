@@ -159,18 +159,12 @@ export {
 } from "./server-plugin.js";
 
 export {
-  runStartupPreflight, verifyOfflineWorktreeReadiness, assertExternalHostWriterSafety, StartupPreflightError,
-  type StartupPreflightInput, type StartupPreflightResult, type StartupMode,
-  type OfflineHostState, type InterruptedSessions, type RestoredWorkspaceIdentity,
-  type PersistedHostWorktree, type PersistedIsolation,
-} from "./startup/preflight.js";
+  OfflineHostInspectionError,
+  type InterruptedSessions,
+  type PersistedHostWorktree,
+} from "./contract/offline-host.js";
 
 export {
   createOpenCodeV2OfflineReaders,
   type OpenCodeV2OfflineDatabaseOptions, type OpenCodeV2OfflineReaders,
-} from "./startup/opencode-v2-offline.js";
-
-export { createWasixOfflineMetadataReader } from "./startup/wasix-offline.js";
-export { createOpenCodeV2DemandWasixStartupAuthorities, type DemandStartupPreparer } from "./startup/real-authorities.js";
-
-export { initializeSqliteStartupGate, createSqliteStartupGate } from "./startup/sqlite-startup-lock.js";
+} from "./adapters/v2/offline-readers.js";
