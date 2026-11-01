@@ -58,9 +58,18 @@ async function main(): Promise<void> {
   await rejects(() => operations.remove({ projectId: "project", directory: "", force: false }), /directory/);
   assert(calls.length === beforeInvalid, "invalid input must never reach host");
   await rejects(async () => createV2WorktreeHostOperations({ worktree: { async create() { return {}; } } }), /create\/list\/refresh\/remove/);
+  const defaults = createV2WorktreeHostOperations({ worktree: {
+    async create() { return { directory: "/child" }; },
+    async list() { return [{ directory: "/root" }, { directory: "/other", strategy: null }, { directory: "/child", strategy: "demand" }]; },
+    async refresh() {},
+    async remove() {},
+  } });
+  const normalized = await defaults.list("project");
+  assert(normalized.map((entry) => entry.strategy).join(",") === ",,demand",
+    "Host-default Worktrees (missing or null strategy) must normalize to the empty strategy");
   const invalid = createV2WorktreeHostOperations({ worktree: {
     async create() { return { directory: "/child" }; },
-    async list() { return [{ directory: "/child" }]; },
+    async list() { return [{ directory: "/child", strategy: 7 }]; },
     async refresh() {},
     async remove() {},
   } });

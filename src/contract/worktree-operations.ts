@@ -16,6 +16,7 @@ export interface WorktreeHostRemoveRequest {
 /** One host inventory entry. Its strategy is the recorded host owner. */
 export interface WorktreeHostEntry {
   readonly directory: string;
+  /** Recorded owner strategy; "" is the Host's default strategy. */
   readonly strategy: string;
 }
 

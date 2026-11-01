@@ -39,9 +39,15 @@ function toInventory(value: unknown): readonly WorktreeHostEntry[] {
     if (!isRecord(entry)) {
       throw new TypeError("OpenCode v2 Worktree inventory contains an invalid entry");
     }
+    // The Host reports Worktrees of its default strategy without a strategy
+    // id (null or absent). Normalize them to "" like the offline readers do,
+    // so consumers can filter for their own owner instead of failing.
+    const strategy = entry.strategy === null || entry.strategy === undefined
+      ? ""
+      : requiredString(entry.strategy, "Worktree inventory entry has invalid strategy");
     return Object.freeze({
       directory: requiredString(entry.directory, "Worktree inventory entry has invalid directory"),
-      strategy: requiredString(entry.strategy, "Worktree inventory entry has invalid strategy"),
+      strategy,
     });
   });
 }
