@@ -1,3 +1,6 @@
+import type { PluginRpcController } from "./contract/plugin-rpc.js";
+import { createV2PluginRpc } from "./adapters/v2/capabilities/plugin-rpc.js";
+import { createAdapterHandle } from "./contract/lifecycle.js";
 import type { ObservationLocation } from "./contract/execution-observation.js";
 import { readObservationLocation } from "./adapters/v2/capabilities/execution-observation.js";
 import type { SemanticCapabilityBindings } from "./contract/capability-bindings.js";
@@ -44,6 +47,7 @@ export interface OpenCodeServerBindings extends SemanticCapabilityBindings {}
 
 export interface OpenCodeServerBindingsContext {
   readonly options: unknown;
+  readonly pluginRpc?: PluginRpcController;
   readonly observationLocation?: ObservationLocation;
   readonly workspaceCreation?: WorkspaceCreator;
   readonly rootSessionCreation?: RootSessionCreator;
@@ -60,6 +64,8 @@ export type OpenCodeServerBindingsFactory = (
 
 interface OpenCodeServerPluginBaseOptions {
   readonly id: string;
+  /** Optional V2 RPC host control; does not make RPC a required capability. */
+  readonly optionalPluginRpc?: boolean;
   readonly requiredCapabilities: RequiredCapabilities;
   readonly diagnostics?: DiagnosticReporter;
   /** Native v2 custom-tool namespace. Ignored by the v1 server entrypoint. */
@@ -193,26 +199,43 @@ export function createOpenCodeServerPlugin(
           "host control capabilities require createBindings so the consumer can receive their controllers",
         );
       }
-      const bindings = await resolveBindings(
-        options,
-        readV2HostOptions(context),
-        undefined,
-        undefined,
-        locationSessionCreation,
-        sessionInspection,
-        undefined,
-        sessionNotificationDelivery,
-        worktreeOperations,
-        options.requiredCapabilities.includes(CAPABILITIES.executionObservation)
-          ? readObservationLocation(context) : undefined,
-      );
-      const v2 = createV2ServerDefinition<V2IntegratedContext>({
-        id: options.id,
-        requiredCapabilities: options.requiredCapabilities,
-        diagnostics: options.diagnostics,
-        adapter: createIntegratedV2Adapter(bindings, options.v2ToolNamespace),
-      });
-      return v2.setup(v2Context);
+      if (options.optionalPluginRpc && !options.createBindings) {
+        throw new AdapterInitializationError("optionalPluginRpc requires createBindings");
+      }
+      const rpc = options.optionalPluginRpc ? createV2PluginRpc(context) : undefined;
+      try {
+        const bindings = await resolveBindings(
+          options,
+          readV2HostOptions(context),
+          undefined,
+          undefined,
+          locationSessionCreation,
+          sessionInspection,
+          undefined,
+          sessionNotificationDelivery,
+          worktreeOperations,
+          options.requiredCapabilities.includes(CAPABILITIES.executionObservation)
+            ? readObservationLocation(context) : undefined,
+          rpc?.controller,
+        );
+        rpc?.seal();
+        const v2 = createV2ServerDefinition<V2IntegratedContext>({
+          id: options.id,
+          requiredCapabilities: options.requiredCapabilities,
+          diagnostics: options.diagnostics,
+          adapter: createIntegratedV2Adapter(bindings, options.v2ToolNamespace),
+        });
+        const cleanup = await v2.setup(v2Context);
+        const owner = createAdapterHandle(async () => {
+          try { await cleanup?.(); } finally { await rpc?.dispose(); }
+        });
+        return () => owner.dispose();
+      } catch (error) {
+        try { await rpc?.dispose(); } catch (rollbackError) {
+          throw new AggregateError([error, rollbackError], "RPC setup rollback failed");
+        }
+        throw error;
+      }
     },
   };
 }
@@ -228,10 +251,12 @@ async function resolveBindings(
   sessionNotificationDelivery?: SessionNotificationDelivery,
   worktreeOperations?: WorktreeHostOperations,
   observationLocation?: ObservationLocation,
+  pluginRpc?: PluginRpcController,
 ): Promise<OpenCodeServerBindings> {
   if (options.createBindings !== undefined) {
     return await options.createBindings({
       options: hostOptions,
+      ...(pluginRpc === undefined ? {} : { pluginRpc }),
       ...(observationLocation === undefined ? {} : { observationLocation }),
       ...(workspaceCreation === undefined ? {} : { workspaceCreation }),
       ...(rootSessionCreation === undefined ? {} : { rootSessionCreation }),

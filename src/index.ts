@@ -170,3 +170,5 @@ export {
 } from "./adapters/v2/offline-readers.js";
 
 export { type ExecutionObservation, type ExecutionObserver, type ObservationLocation } from "./contract/execution-observation.js";
+
+export type { PluginRpcController, PluginRpcDefinition, PluginRpcHandlers, PluginRpcPublisher } from "./contract/plugin-rpc.js";
