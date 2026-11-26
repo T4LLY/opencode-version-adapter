@@ -1,6 +1,6 @@
 {
   "name": "@t4lly/opencode-version-adapter",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Capability-driven compatibility boundary for OpenCode plugin API generations.",
   "type": "module",
   "main": "./dist/index.js",
@@ -21,6 +21,7 @@
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "check": "node scripts/check-import-boundaries.mjs && tsc -p tsconfig.json",
+    "ci": "node scripts/check-all.mjs",
     "test:compile": "node -e \"require('node:fs').rmSync('.tmp-test',{recursive:true,force:true})\" && tsc -p tsconfig.test.json",
     "test": "npm run test:compile && node scripts/run-compiled-tests.mjs",
     "prepack": "npm run build",

@@ -10,6 +10,7 @@ import {
  */
 export const OPEN_CODE_V1_CAPABILITY_SUPPORT = Object.freeze({
   [CAPABILITIES.serverLifecycle]: CAPABILITY_SUPPORT.native,
+  [CAPABILITIES.executionObservation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.hostEventDelivery]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.modelRequestGate]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.sessionAgentModelObservation]: CAPABILITY_SUPPORT.native,

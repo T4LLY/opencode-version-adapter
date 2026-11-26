@@ -6,6 +6,7 @@
  */
 export const CAPABILITIES = Object.freeze({
   serverLifecycle: "server-lifecycle",
+  executionObservation: "execution-observation",
   hostEventDelivery: "host-event-delivery",
   modelRequestGate: "model-request-gate",
   sessionAgentModelObservation: "session-agent-model-observation",

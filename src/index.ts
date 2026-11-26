@@ -168,3 +168,5 @@ export {
   createOpenCodeV2OfflineReaders,
   type OpenCodeV2OfflineDatabaseOptions, type OpenCodeV2OfflineReaders,
 } from "./adapters/v2/offline-readers.js";
+
+export { type ExecutionObservation, type ExecutionObserver, type ObservationLocation } from "./contract/execution-observation.js";

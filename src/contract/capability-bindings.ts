@@ -1,3 +1,4 @@
+import type { ExecutionObserver } from "./execution-observation.js";
 import type { AgentPermissionRulesProvider } from "./agent-permission.js";
 import type { AgentRegistration } from "./agent-registration.js";
 import type { CustomToolRegistration } from "./custom-tool.js";
@@ -19,6 +20,7 @@ import type { WorktreeRegistration } from "./worktree-registration.js";
 export interface SemanticCapabilityBindings {
   readonly customToolRegistration?: CustomToolRegistration;
   readonly lifecycleCleanup?: Cleanup;
+  readonly executionObservation?: ExecutionObserver;
   readonly hostEventDelivery?: HostEventDelivery;
   readonly modelRequestGate?: ModelRequestGate;
   readonly sessionAgentModelObservation?: SessionAgentModelObserver;

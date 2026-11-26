@@ -19,6 +19,7 @@ import type {
   V2CustomToolRegistrationContext,
 } from "./capabilities/custom-tool-registration.js";
 import { OPEN_CODE_V2_CAPABILITY_SUPPORT } from "./support.js";
+import { createV2ExecutionObservationCapability } from "./capabilities/execution-observation.js";
 import type { V2ToolHookContext } from "./tool-execution.js";
 
 /**
@@ -45,6 +46,7 @@ export type V2IntegratedContext = V2HostEventContext &
  */
 type V2CapabilityBindingKey =
   | "lifecycleCleanup"
+  | "executionObservation"
   | "hostEventDelivery"
   | "modelRequestGate"
   | "sessionAgentModelObservation"
@@ -76,6 +78,7 @@ export function createIntegratedV2Adapter(
       ...createV2EventIntegration<V2IntegratedContext>(
         bindings.hostEventDelivery,
       ),
+      ...(bindings.executionObservation === undefined ? [] : [createV2ExecutionObservationCapability(bindings.executionObservation)]),
       ...createV2SessionIntegration<V2IntegratedContext>(bindings),
       ...createV2ToolIntegration<V2IntegratedContext>(bindings, toolNamespace),
       ...createV2AgentIntegration<V2IntegratedContext>(bindings),

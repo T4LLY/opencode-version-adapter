@@ -14,6 +14,7 @@ function assert(condition: unknown, message: string): asserts condition {
 const support = {
   [CAPABILITIES.serverLifecycle]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.hostEventDelivery]: CAPABILITY_SUPPORT.unsupported,
+  [CAPABILITIES.executionObservation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.modelRequestGate]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.sessionAgentModelObservation]: CAPABILITY_SUPPORT.unsupported,
   [CAPABILITIES.toolBeforeExecution]: CAPABILITY_SUPPORT.unsupported,

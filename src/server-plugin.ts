@@ -1,3 +1,5 @@
+import type { ObservationLocation } from "./contract/execution-observation.js";
+import { readObservationLocation } from "./adapters/v2/capabilities/execution-observation.js";
 import type { SemanticCapabilityBindings } from "./contract/capability-bindings.js";
 import {
   CAPABILITIES,
@@ -42,6 +44,7 @@ export interface OpenCodeServerBindings extends SemanticCapabilityBindings {}
 
 export interface OpenCodeServerBindingsContext {
   readonly options: unknown;
+  readonly observationLocation?: ObservationLocation;
   readonly workspaceCreation?: WorkspaceCreator;
   readonly rootSessionCreation?: RootSessionCreator;
   readonly locationSessionCreation?: LocationSessionCreator;
@@ -200,6 +203,8 @@ export function createOpenCodeServerPlugin(
         undefined,
         sessionNotificationDelivery,
         worktreeOperations,
+        options.requiredCapabilities.includes(CAPABILITIES.executionObservation)
+          ? readObservationLocation(context) : undefined,
       );
       const v2 = createV2ServerDefinition<V2IntegratedContext>({
         id: options.id,
@@ -222,10 +227,12 @@ async function resolveBindings(
   sessionTopology?: SessionTopology,
   sessionNotificationDelivery?: SessionNotificationDelivery,
   worktreeOperations?: WorktreeHostOperations,
+  observationLocation?: ObservationLocation,
 ): Promise<OpenCodeServerBindings> {
   if (options.createBindings !== undefined) {
     return await options.createBindings({
       options: hostOptions,
+      ...(observationLocation === undefined ? {} : { observationLocation }),
       ...(workspaceCreation === undefined ? {} : { workspaceCreation }),
       ...(rootSessionCreation === undefined ? {} : { rootSessionCreation }),
       ...(locationSessionCreation === undefined
