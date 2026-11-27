@@ -172,3 +172,5 @@ export {
 export { type ExecutionObservation, type ExecutionObserver, type ObservationLocation } from "./contract/execution-observation.js";
 
 export type { PluginRpcController, PluginRpcDefinition, PluginRpcHandlers, PluginRpcPublisher } from "./contract/plugin-rpc.js";
+
+export type { ToolCatalog, McpToolIdentity, VcsDiffReader, WorkingDiffEntry } from "./contract/observation-readers.js";

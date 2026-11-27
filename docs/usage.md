@@ -144,3 +144,7 @@ OpenCode launchers, and they make no admission decision. Startup admission is
 the consumer's responsibility (for Demand: `demand-runtime/opencode`). The database schema is
 OpenCode-internal and may change; unsupported versions fail closed.
 
+
+## V2 observation readers
+
+`toolCatalog` and `vcsDiff` are opt-in V2 read-only controller capabilities. A factory receives `toolCatalog.mcpTools()` and `vcsDiff.working()` only when it declares the corresponding capability. These capabilities guarantee the reader interface, not successful host I/O: missing methods, invalid results and timeouts reject individual reads. V1 rejects the required capability. Catalog results are identity evidence from the observed list, not proof of ownership when a custom namespace collides. Working diffs are host observations, not Session/Snapshot deltas. Consumers own attribution and persistence. Existing consumers are unchanged.

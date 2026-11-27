@@ -1,6 +1,6 @@
 {
   "name": "@t4lly/opencode-version-adapter",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "Capability-driven compatibility boundary for OpenCode plugin API generations.",
   "type": "module",
   "main": "./dist/index.js",
@@ -34,6 +34,14 @@
     "compatibility",
     "adapter"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/T4LLY/opencode-version-adapter.git"
+  },
+  "bugs": {
+    "url": "https://github.com/T4LLY/opencode-version-adapter/issues"
+  },
+  "homepage": "https://github.com/T4LLY/opencode-version-adapter#readme",
   "license": "MIT",
   "engines": {
     "node": ">=20"

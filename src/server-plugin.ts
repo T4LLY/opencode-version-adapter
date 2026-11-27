@@ -1,3 +1,5 @@
+import type { ToolCatalog, VcsDiffReader } from "./contract/observation-readers.js";
+import { createV2ToolCatalog, createV2VcsDiffReader } from "./adapters/v2/capabilities/observation-readers.js";
 import type { PluginRpcController } from "./contract/plugin-rpc.js";
 import { createV2PluginRpc } from "./adapters/v2/capabilities/plugin-rpc.js";
 import { createAdapterHandle } from "./contract/lifecycle.js";
@@ -49,6 +51,8 @@ export interface OpenCodeServerBindingsContext {
   readonly options: unknown;
   readonly pluginRpc?: PluginRpcController;
   readonly observationLocation?: ObservationLocation;
+  readonly toolCatalog?: ToolCatalog;
+  readonly vcsDiff?: VcsDiffReader;
   readonly workspaceCreation?: WorkspaceCreator;
   readonly rootSessionCreation?: RootSessionCreator;
   readonly locationSessionCreation?: LocationSessionCreator;
@@ -188,8 +192,14 @@ export function createOpenCodeServerPlugin(
       )
         ? createV2SessionNotificationDelivery(v2Context)
         : undefined;
+      const toolCatalog = options.requiredCapabilities.includes(CAPABILITIES.toolCatalog)
+        ? createV2ToolCatalog(context) : undefined;
+      const vcsDiff = options.requiredCapabilities.includes(CAPABILITIES.vcsDiff)
+        ? createV2VcsDiffReader(context) : undefined;
       if (
-        (locationSessionCreation !== undefined ||
+        (toolCatalog !== undefined ||
+          vcsDiff !== undefined ||
+          locationSessionCreation !== undefined ||
           worktreeOperations !== undefined ||
           sessionInspection !== undefined ||
           sessionNotificationDelivery !== undefined) &&
@@ -217,6 +227,8 @@ export function createOpenCodeServerPlugin(
           options.requiredCapabilities.includes(CAPABILITIES.executionObservation)
             ? readObservationLocation(context) : undefined,
           rpc?.controller,
+          toolCatalog,
+          vcsDiff,
         );
         rpc?.seal();
         const v2 = createV2ServerDefinition<V2IntegratedContext>({
@@ -252,11 +264,15 @@ async function resolveBindings(
   worktreeOperations?: WorktreeHostOperations,
   observationLocation?: ObservationLocation,
   pluginRpc?: PluginRpcController,
+  toolCatalog?: ToolCatalog,
+  vcsDiff?: VcsDiffReader,
 ): Promise<OpenCodeServerBindings> {
   if (options.createBindings !== undefined) {
     return await options.createBindings({
       options: hostOptions,
       ...(pluginRpc === undefined ? {} : { pluginRpc }),
+      ...(toolCatalog === undefined ? {} : { toolCatalog }),
+      ...(vcsDiff === undefined ? {} : { vcsDiff }),
       ...(observationLocation === undefined ? {} : { observationLocation }),
       ...(workspaceCreation === undefined ? {} : { workspaceCreation }),
       ...(rootSessionCreation === undefined ? {} : { rootSessionCreation }),

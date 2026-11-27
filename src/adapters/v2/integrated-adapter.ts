@@ -1,3 +1,4 @@
+import { createV2ObservationReaderCapabilities } from "./capabilities/observation-readers.js";
 import type { SemanticCapabilityBindings } from "../../contract/capability-bindings.js";
 import { createV2Adapter, type V2Adapter } from "./adapter.js";
 import type { V2AgentContext } from "./agent-domain.js";
@@ -79,6 +80,7 @@ export function createIntegratedV2Adapter(
         bindings.hostEventDelivery,
       ),
       ...(bindings.executionObservation === undefined ? [] : [createV2ExecutionObservationCapability(bindings.executionObservation)]),
+      ...createV2ObservationReaderCapabilities(),
       ...createV2SessionIntegration<V2IntegratedContext>(bindings),
       ...createV2ToolIntegration<V2IntegratedContext>(bindings, toolNamespace),
       ...createV2AgentIntegration<V2IntegratedContext>(bindings),

@@ -14,6 +14,8 @@ import {
  */
 export const OPEN_CODE_V2_CAPABILITY_SUPPORT = Object.freeze({
   [CAPABILITIES.serverLifecycle]: CAPABILITY_SUPPORT.native,
+  [CAPABILITIES.toolCatalog]: CAPABILITY_SUPPORT.native,
+  [CAPABILITIES.vcsDiff]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.executionObservation]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.hostEventDelivery]: CAPABILITY_SUPPORT.native,
   [CAPABILITIES.modelRequestGate]: CAPABILITY_SUPPORT.native,
