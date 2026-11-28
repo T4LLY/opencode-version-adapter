@@ -83,3 +83,59 @@ test('default sinks write outside the repository in the OS temporary directory',
     const rows=await lines(sink);assert.equal(rows[0].source,source);assert.equal(rows[0].event,'session.created');
   }
 });
+
+test('extended projections correlate MCP origin and snapshot file aliases without raw data',async()=>{
+  const {toolEvidence,snapshotEvidence,diffEvidence,catalogEvidence}=await import('./evidence.mjs');
+  const mcp={tool:'SECRET_TOOL',metadata:{source:{type:'mcp',serverID:'SECRET_SERVER'},SECRET_KEY:'SECRET_VALUE'},result:{metadata:{origin:'mcp'}}};
+  const projected=hookObservation({...mcp,kind:'tool.completed'});
+  assert.equal(projected.toolEvidence.metadataSource.names.serverID,alias('SECRET_SERVER'));
+  assert.equal(projected.toolEvidence.metadataSource.values.type,'mcp');
+  const catalog=catalogEvidence([{id:'SECRET_TOOL',origin:'mcp',description:'SECRET_TEXT'}]);
+  assert.equal(catalog.entries[0].tool,projected.names.tool);
+  const snapshots=snapshotEvidence({snapshot:'SECRET_SNAPSHOT',files:['SECRET_FILE']});
+  const diff=diffEvidence({data:[{file:'SECRET_FILE',patch:'-OVA_PROBE_BEFORE\n+OVA_PROBE_AFTER\nSECRET_BODY',additions:1,deletions:1,more:true}]});
+  assert.equal(snapshots.files.aliases[0],diff.entries[0].file);
+  assert.equal(diff.entries[0].patch.addedMarker,true);assert.equal(diff.entries[0].patch.removedMarker,true);assert.equal(diff.entries[0].more,true);
+  assert.doesNotMatch(JSON.stringify([projected,catalog,snapshots,diff,toolEvidence(mcp)]),/SECRET|OVA_PROBE_AFTER/);
+  assert.equal(hostEvent({type:'mcp.status.changed',data:{}}).event,'mcp.status.changed');
+});
+
+test('read-only measurements are opt-in and ignore foreign global-bus events',async t=>{
+  const {createMeasurements,nativeSurface}=await import('./measurements.mjs');
+  const directory=await mkdtemp(join(tmpdir(),'ova-measure-'));t.after(()=>rm(directory,{recursive:true,force:true}));
+  const sink=await createSink('native',directory), calls=[];
+  const context={location:{directory},tool:{async list(){calls.push('tool');return [{id:'SECRET_TOOL',origin:'mcp'}];}},mcp:{async list(){calls.push('mcp');return {data:[]};}},vcs:{async diff(input){calls.push(input);return {data:[{file:'SECRET_FILE',patch:'+OVA_PROBE_AFTER'}]};}}};
+  assert.equal(nativeSurface(context).snapshot.state,'absent');assert.equal(nativeSurface(context).tool.methods.list,'function');
+  const input={type:'session.step.ended',id:'evt_private',location:{directory},data:{sessionID:'ses_private',files:['SECRET_FILE']}};
+  const disabled=createMeasurements(context,sink,undefined);disabled.observe(input);disabled.stop();
+  const active=createMeasurements(context,sink,directory);active.observe({...input,location:{directory:join(directory,'foreign')}});await turn();assert.deepEqual(calls,[]);
+  active.observe({...input,type:'session.step.started'});active.observe(input);active.observe(input);await turn();await turn();active.stop();await sink.close();
+  assert.deepEqual(calls,['tool','mcp',{mode:'working',context:3}]);
+  const rows=await lines(sink);assert.equal(rows.filter(r=>r.channel==='measurement'&&r.status==='ok').length,3);
+  assert.doesNotMatch(JSON.stringify(rows),/SECRET|evt_private|ses_private/);
+});
+
+test('temporary correlation key is shared by independent processes and contains no raw identifiers in their output',async t=>{
+  const {execFile}=await import('node:child_process');const {promisify}=await import('node:util');const exec=promisify(execFile);
+  const directory=await mkdtemp(join(tmpdir(),'ova-key-'));t.after(()=>rm(directory,{recursive:true,force:true}));
+  const url=new URL('./correlation.mjs',import.meta.url).href;
+  const source=`import {initializeCorrelation,alias} from ${JSON.stringify(url)};const info=await initializeCorrelation(process.argv[1]);console.log(JSON.stringify({info,id:alias('ses_SECRET')}));`;
+  const args=['--input-type=module','-e',source,directory];
+  const [a,b]=await Promise.all([exec(process.execPath,args),exec(process.execPath,args)]);
+  assert.deepEqual(JSON.parse(a.stdout),JSON.parse(b.stdout));assert.doesNotMatch(a.stdout,/SECRET/);
+  assert.equal((await readFile(join(directory,'correlation.key'))).length,32);
+});
+
+test('API diff and replay projection accepts JSON, JSONL and SSE; rejects unknown responses without saving bodies',async()=>{
+  const {projectApiResponse}=await import('./api-probe.mjs');const rows=[],sink={record:(channel,value)=>rows.push({channel,...value})};
+  assert.equal(projectApiResponse('diff',JSON.stringify({data:[{file:'SECRET_FILE',patch:'-OVA_PROBE_BEFORE\n+OVA_PROBE_AFTER\nSECRET_BODY'}]}),sink),true);
+  const watermark={type:'log.synced',aggregateID:'ses_example',seq:4};
+  const reasoning={type:'session.reasoning.ended',id:'SECRET_REASON',data:{text:'SECRET_BODY'}};
+  const payload=[event,reasoning,watermark];
+  for(const text of [JSON.stringify(payload),payload.map(v=>JSON.stringify(v)).join('\n'),payload.map(v=>'data: '+JSON.stringify(v)+'\n\n').join('')])assert.equal(projectApiResponse('log',text,sink),true);
+  assert.equal(rows.filter(r=>r.channel==='api-event').length,3);
+  assert.equal(rows.find(r=>r.channel==='api-event').eventID,hostEvent(event).eventID);
+  assert.equal(rows.find(r=>r.channel==='api-watermark').seq,4);
+  assert.equal(projectApiResponse('log','SECRET_ERROR',sink),false);
+  assert.doesNotMatch(JSON.stringify(rows),/SECRET|ses_example/);
+});

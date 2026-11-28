@@ -2,8 +2,17 @@ import { mkdir, writeFile, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
+import { initializeCorrelation } from './correlation.mjs';
 
-export async function createSink(source, directory = join(tmpdir(), 'opencode-version-adapter', 'event-observation'), write = appendFile) {
+export const probeDirectory = join(tmpdir(), 'opencode-version-adapter', 'event-observation');
+export async function createLiveSink(source) {
+  const correlation=await initializeCorrelation(probeDirectory);
+  const sink=await createSink(source);
+  sink.record('correlation',correlation);
+  return sink;
+}
+
+export async function createSink(source, directory = probeDirectory, write = appendFile) {
   await mkdir(directory, {recursive:true,mode:0o700});
   const file = join(directory, `${source}-${process.pid}-${randomUUID()}.jsonl`);
   await writeFile(file,'',{flag:'wx',mode:0o600});
@@ -19,7 +28,7 @@ export async function createSink(source, directory = join(tmpdir(), 'opencode-ve
     }).catch(() => { failed = true; queue = []; console.error(`[OVA probe ${source}] write failed; capture stopped`); }).finally(() => {pending = undefined; kick();});
   }
   function line(channel, payload) {
-    return JSON.stringify({schema:1,source,pid:process.pid,sequence:++sequence,receivedAt:new Date().toISOString(),monotonicNs:process.hrtime.bigint().toString(),channel,...payload})+'\n';
+    return JSON.stringify({schema:2,source,pid:process.pid,sequence:++sequence,receivedAt:new Date().toISOString(),monotonicNs:process.hrtime.bigint().toString(),channel,...payload})+'\n';
   }
   return {
     file,

@@ -1,5 +1,7 @@
-import { createSink, inspector } from './sink.mjs';
+import { createLiveSink, inspector } from './sink.mjs';
 import { hostEvent, hookObservation, sessionInfo, locationInfo, observedSession } from './projection.mjs';
+
+import { ovaSurface } from './measurements.mjs';
 
 // Keep public adapter import lazy, so setup and import failures can be observed.
 export async function setupOva(context, sink, load = () => import('../../dist/index.js')) {
@@ -20,7 +22,9 @@ export async function setupOva(context, sink, load = () => import('../../dist/in
         const codes=['execution-observer-failed','host-event-delivery-failed'];
         sink.record('diagnostic',{code:codes.includes(diagnostic.code)?diagnostic.code:'adapter-diagnostic',severity:diagnostic.severity==='error'?'error':'warning'});
       },
-      createBindings({observationLocation,sessionInspection}){
+      createBindings(bindings){
+        const {observationLocation,sessionInspection}=bindings;
+        sink.record('api-surface',ovaSurface(C,bindings));
         sink.record('location',locationInfo(observationLocation));
         lookup=inspector(sessionInspection ? id=>sessionInspection.get(id):undefined,sink,sessionInfo,observedSession);
         return {
@@ -47,4 +51,4 @@ export async function setupOva(context, sink, load = () => import('../../dist/in
     return undefined;
   }
 }
-export default {id:'ova-adapter-event-probe',async setup(context){try{return await setupOva(context,await createSink('ova'));}catch{console.error('[OVA probe] could not initialize log');}}};
+export default {id:'ova-adapter-event-probe',async setup(context){try{return await setupOva(context,await createLiveSink('ova'));}catch{console.error('[OVA probe] could not initialize log');}}};

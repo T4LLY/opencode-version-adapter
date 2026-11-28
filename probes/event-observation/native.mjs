@@ -1,14 +1,18 @@
-import { createSink, inspector } from './sink.mjs';
+import { createLiveSink, inspector } from './sink.mjs';
 import { hostEvent, hookObservation, locationInfo, sessionInfo, observedSession } from './projection.mjs';
+
+import { createMeasurements, measurementTarget, nativeSurface } from './measurements.mjs';
 
 const hooks = {
   session: ['prompt','experimental.model.resolve','experimental.idle','retry','compaction','fork'],
   tool: ['execute.before','execute.after'],
   shell: ['create.before'], permission: ['evaluate'],
 };
-export async function setupNative(context, sink) {
+export async function setupNative(context, sink, target) {
   let active = true, iterator, pump;
   const registrations = [];
+  sink.record('api-surface',{domains:nativeSurface(context)});
+  const measurements=createMeasurements(context,sink,target);
   const lookup = inspector(typeof context.session?.get === 'function' ? id=>context.session.get({sessionID:id}) : undefined,sink,sessionInfo,observedSession);
   const record = (channel, raw, project) => {
     if (!active) return;
@@ -24,7 +28,7 @@ export async function setupNative(context, sink) {
     iterator=context.event.subscribe()[Symbol.asyncIterator]();
     sink.record('registration',{target:'event.subscribe',status:'ok'});
     pump=(async()=>{try {
-      while(active) {const next=await iterator.next(); if(!active) return; if(next.done){sink.record('lifecycle',{phase:'stream-ended'});return;} record('event',next.value,hostEvent);}
+      while(active) {const next=await iterator.next(); if(!active) return; if(next.done){sink.record('lifecycle',{phase:'stream-ended'});return;} record('event',next.value,hostEvent); measurements.observe(next.value);}
     } catch {if(active) sink.record('diagnostic',{code:'stream-failed'});}})();
   } catch {sink.record('registration',{target:'event.subscribe',status:'failed'});}
   for (const [domain,names] of Object.entries(hooks)) for (const name of names) {
@@ -39,7 +43,7 @@ export async function setupNative(context, sink) {
   sink.record('lifecycle',{phase:'ready'});
   return async()=>{
     if(!active) return;
-    active=false;lookup.stop();sink.record('lifecycle',{phase:'cleanup'});
+    active=false;measurements.stop();lookup.stop();sink.record('lifecycle',{phase:'cleanup'});
     for(const registration of registrations.reverse()) try{await registration.dispose();}catch{sink.record('diagnostic',{code:'dispose-failed'});}
     // Some iterators cannot resolve return() until next() completes. Do not hang host teardown.
     if(iterator) {
@@ -54,5 +58,5 @@ export async function setupNative(context, sink) {
 }
 export default {
   id:'ova-native-event-probe',
-  async setup(context) {try{return await setupNative(context,await createSink('native'));}catch{console.error('[OVA probe] native setup failed');}},
+  async setup(context) {try{return await setupNative(context,await createLiveSink('native'),await measurementTarget());}catch{console.error('[OVA probe] native setup failed');}},
 };
