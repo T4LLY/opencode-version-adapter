@@ -52,6 +52,7 @@ type V2CapabilityBindingKey =
   | "modelRequestGate"
   | "sessionAgentModelObservation"
   | "customToolRegistration"
+  | "customToolExposure"
   | "toolBeforeExecution"
   | "successfulToolCompletion"
   | "agentRegistration"

@@ -71,7 +71,15 @@ export type CustomToolResult =
       readonly attachments?: readonly CustomToolAttachment[];
     };
 
+/** Per-activation native exposure intent. V1 rejects Code Mode requests. */
+export interface CustomToolExposure {
+  readonly codemode: boolean;
+  readonly namespace?: { readonly name: string; readonly description: string };
+}
+
 export interface CustomToolDefinition {
+  /** Reject unknown input keys before invoking consumer code (opt-in). */
+  readonly strictArguments?: boolean;
   readonly description: string;
   readonly args: CustomToolArguments;
   execute(

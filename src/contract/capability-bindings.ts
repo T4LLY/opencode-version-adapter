@@ -1,7 +1,7 @@
 import type { ExecutionObserver } from "./execution-observation.js";
 import type { AgentPermissionRulesProvider } from "./agent-permission.js";
 import type { AgentRegistration } from "./agent-registration.js";
-import type { CustomToolRegistration } from "./custom-tool.js";
+import type { CustomToolExposure, CustomToolRegistration } from "./custom-tool.js";
 import type { HostEventDelivery } from "./host-event-delivery.js";
 import type { Cleanup } from "./lifecycle.js";
 import type {
@@ -19,6 +19,7 @@ import type { WorktreeRegistration } from "./worktree-registration.js";
 /** Shared semantic binding inventory; generation adapters expose supported subsets. */
 export interface SemanticCapabilityBindings {
   readonly customToolRegistration?: CustomToolRegistration;
+  readonly customToolExposure?: CustomToolExposure;
   readonly lifecycleCleanup?: Cleanup;
   readonly executionObservation?: ExecutionObserver;
   readonly hostEventDelivery?: HostEventDelivery;

@@ -16,3 +16,11 @@ The direct-tool `codemode: false` setting prevents the host's namespaced-tool
 Code Mode default from changing how existing tools are exposed. This feature
 does not guarantee collision freedom against another tool using the same
 namespace and base name.
+
+The 0.5.6 extension adds `customToolExposure` to activation bindings. The
+consumer chooses the tool map and exposure from normalized host options. V2
+forwards the explicit boolean independently of namespace registration. V1
+rejects Code Mode requests. The legacy option is retained, but conflicts with
+explicit exposure on V2. Host-level Code Mode availability and permission
+policy still determine actual model visibility; OVA neither forces host
+settings nor creates an alternative execution engine.

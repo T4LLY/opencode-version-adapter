@@ -1,6 +1,6 @@
 {
   "name": "@t4lly/opencode-version-adapter",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "description": "Capability-driven compatibility boundary for OpenCode plugin API generations.",
   "type": "module",
   "main": "./dist/index.js",

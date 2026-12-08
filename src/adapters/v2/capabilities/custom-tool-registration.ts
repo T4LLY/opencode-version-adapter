@@ -4,6 +4,7 @@ import type {
   CustomToolArgument,
   CustomToolDefinition,
   CustomToolExecutionContext,
+  CustomToolExposure,
   CustomToolPermissionRequest,
   CustomToolRegistration,
   CustomToolResult,
@@ -44,7 +45,7 @@ export interface V2ToolInfo {
   readonly name: string;
   readonly input: ZodType;
   readonly description: string;
-  readonly options?: { readonly namespace: string; readonly codemode: false };
+  readonly options?: { readonly namespace?: string; readonly codemode: boolean };
   readonly execute: (
     input: Readonly<Record<string, unknown>>,
     context: V2CustomToolContext,
@@ -161,7 +162,7 @@ function toV2Result(result: CustomToolResult): V2CustomToolResult {
 function toV2ToolInfo(
   name: string,
   definition: CustomToolDefinition,
-  namespace?: V2CustomToolNamespace,
+  exposure?: CustomToolExposure,
   permission?: { readonly receiver: object; readonly assert: (input: V2PermissionAssertionInput) => unknown },
 ): V2ToolInfo {
   const args: Record<string, ZodType> = {};
@@ -169,16 +170,20 @@ function toV2ToolInfo(
     args[argumentName] = argumentSchema(schema);
   }
 
+  const strictInput = definition.strictArguments === true ? z.strictObject(args) : undefined;
   return Object.freeze({
     name,
-    input: z.object(args),
+    input: strictInput ?? z.object(args),
     description: definition.description,
-    ...(namespace === undefined ? {} : { options: { namespace: namespace.name, codemode: false as const } }),
+    ...(exposure === undefined ? {} : { options: Object.freeze({
+      ...(exposure.namespace === undefined ? {} : { namespace: exposure.namespace.name }),
+      codemode: exposure.codemode,
+    }) }),
     async execute(
       input: Readonly<Record<string, unknown>>,
       context: V2CustomToolContext,
     ) {
-      return toV2Result(await definition.execute(input, executionContext(context, permission)));
+      return toV2Result(await definition.execute(strictInput?.parse(input) ?? input, executionContext(context, permission)));
     },
   });
 }
@@ -187,7 +192,16 @@ function toV2ToolInfo(
 export function createV2CustomToolRegistrationCapability(
   registration: CustomToolRegistration,
   namespace?: V2CustomToolNamespace,
+  explicitExposure?: CustomToolExposure,
 ): V2CapabilityAdapter<V2CustomToolRegistrationContext> {
+  if (namespace !== undefined && explicitExposure !== undefined) {
+    throw new InvalidHostContextError("Specify either legacy v2ToolNamespace or customToolExposure, not both");
+  }
+  const requested = explicitExposure ?? (namespace === undefined ? undefined : { namespace, codemode: false });
+  const exposure = requested === undefined ? undefined : Object.freeze({
+    codemode: requested.codemode,
+    ...(requested.namespace === undefined ? {} : { namespace: Object.freeze({ ...requested.namespace }) }),
+  });
   return {
     capability: CAPABILITIES.customToolRegistration,
     async install(context) {
@@ -215,14 +229,14 @@ export function createV2CustomToolRegistrationCapability(
       }
 
       const planned = Object.entries(registration).map(([name, definition]) =>
-        toV2ToolInfo(name, definition, namespace, permission),
+        toV2ToolInfo(name, definition, exposure, permission),
       );
       const handle = await tool.transform((editor) => {
-        if (namespace !== undefined) {
+        if (exposure?.namespace !== undefined) {
           if (typeof editor.namespace !== "function") {
             throw new InvalidHostContextError("OpenCode v2 ToolEditor.namespace is unavailable");
           }
-          editor.namespace(namespace);
+          editor.namespace(exposure.namespace);
         }
         for (const info of planned) editor.add(info);
       });

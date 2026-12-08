@@ -11,7 +11,7 @@ import { createV2ToolBeforeExecutionCapability } from "../capabilities/tool-befo
 export function createV2ToolIntegration<Context>(
   bindings: Pick<
     SemanticCapabilityBindings,
-    "customToolRegistration" | "toolBeforeExecution" | "successfulToolCompletion"
+    "customToolRegistration" | "customToolExposure" | "toolBeforeExecution" | "successfulToolCompletion"
   >,
   namespace?: V2CustomToolNamespace,
 ): V2CapabilityAdapter<Context>[] {
@@ -21,6 +21,7 @@ export function createV2ToolIntegration<Context>(
       createV2CustomToolRegistrationCapability(
         bindings.customToolRegistration,
         namespace,
+        bindings.customToolExposure,
       ) as V2CapabilityAdapter<Context>,
     );
   }

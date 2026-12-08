@@ -96,11 +96,12 @@ function toV1ToolDefinition(definition: CustomToolDefinition): V1ToolDefinition 
     args[name] = argumentSchema(schema);
   }
 
+  const strictInput = definition.strictArguments === true ? z.strictObject(args) : undefined;
   return Object.freeze({
     description: definition.description,
     args: Object.freeze(args),
     async execute(input: Readonly<Record<string, unknown>>, context: V1ToolContext) {
-      return definition.execute(input, executionContext(context));
+      return definition.execute(strictInput?.parse(input) ?? input, executionContext(context));
     },
   });
 }

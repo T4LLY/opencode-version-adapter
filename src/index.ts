@@ -38,6 +38,7 @@ export {
   type CustomToolBooleanArgument,
   type CustomToolDefinition,
   type CustomToolExecutionContext,
+  type CustomToolExposure,
   type CustomToolMetadataUpdate,
   type CustomToolNumberArgument,
   type CustomToolPermissionRequest,

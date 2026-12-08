@@ -3,6 +3,7 @@ import {
   CAPABILITIES,
   type CapabilityId,
 } from "../../../contract/capabilities.js";
+import { AdapterInitializationError } from "../../../contract/errors.js";
 import type { V1CapabilityAdapter } from "../adapter.js";
 import {
   createV1CustomToolRegistration,
@@ -33,6 +34,7 @@ export function createV1ToolIntegration<Context>(
   bindings: Pick<
     SemanticCapabilityBindings,
     | "customToolRegistration"
+    | "customToolExposure"
     | "toolBeforeExecution"
     | "successfulToolCompletion"
   >,
@@ -50,6 +52,9 @@ export function createV1ToolIntegration<Context>(
     required.has(CAPABILITIES.customToolRegistration) &&
     bindings.customToolRegistration !== undefined
   ) {
+    if (bindings.customToolExposure?.codemode === true) {
+      throw new AdapterInitializationError("OpenCode V1 does not support requested native Code Mode exposure");
+    }
     integration.customToolRegistration = createPassiveV1Capability(
       CAPABILITIES.customToolRegistration,
     );

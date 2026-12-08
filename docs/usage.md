@@ -26,6 +26,26 @@ does not move existing directly visible tools into Code Mode. V2 hosts without
 identical effective names can still override one another according to the
 native host's registration ordering; a namespace is not an isolation boundary.
 
+### Explicit exposure per activation (0.5.6)
+
+For a consumer that chooses its tool map in `createBindings({ options })`, return
+`customToolExposure: { codemode: false }` alongside `customToolRegistration` for
+explicit unnamespaced Direct Mode, or return
+`customToolExposure: { codemode: true, namespace: { name: "resource", description: "Resource operations" } }`
+for native V2 Code Mode. Do not combine it with `v2ToolNamespace`. V1 rejects
+an explicit Code Mode request. V1 ignores the namespace in direct mode.
+
+The host still decides model visibility; for example, OpenCode 2.4.4 may expose
+Code Mode tools directly when Code Mode is disabled or the host keeps a tool
+direct. OVA does not change host settings or permissions. The consumer chooses
+its own map and validates its plugin options; OVA does not interpret `options`.
+
+A tool definition may set `strictArguments: true` to validate the received
+input against its declared scalar fields before invoking its handler. V2 also
+uses a strict native object schema. V1 controls only the input passed by the
+host, not the host-owned outer object schema or any earlier provider filtering.
+Existing tool definitions retain their previous behavior if this flag is omitted.
+
 ## Generation boundaries
 
 Do not branch on OpenCode v1/v2 behavior in normal consumer code when the adapter already owns that difference.

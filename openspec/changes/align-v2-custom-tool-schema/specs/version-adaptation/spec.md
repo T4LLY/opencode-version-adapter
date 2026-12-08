@@ -5,6 +5,7 @@
 The adapter MAY expose generation-independent custom-tool registration when the host generation provides equivalent registration and execution-context semantics. The shared contract MUST contain only tool description, a generation-independent argument schema, normalized execution context, permission/metadata channels, and result shape. Consumer authorization, workspace orchestration, command semantics, and backend policy MUST remain outside the adapter.
 
 The initial schema contract covers scalar `string`, `number`, and `boolean` arguments, optionality, descriptions, and scalar validation bounds that map directly to the verified host schema system. Richer structural schemas remain outside the contract until their cross-generation mapping is specified.
+A tool MAY opt into `strictArguments` to reject undeclared fields before its consumer handler executes. V2 SHALL also use a strict native object schema. V1 SHALL validate the input received by its execution bridge because its host owns the outer schema. The adapter cannot reject fields that a host or provider already discarded before invocation. Tools not opting in SHALL retain existing validation behavior.
 
 A V2 host-facing tool input MUST use a schema representation accepted by the
 specific supported host for input validation **and** model-facing schema
@@ -69,3 +70,15 @@ remain unchanged by schema adaptation.
 - **AND** it MUST NOT claim successful host compatibility on the basis of editor registration alone
 - **AND** any failure that can be discovered only at host schema materialization or invocation MUST remain visible rather than being reported as success
 - **AND** the consumer MUST NOT be required to choose an OpenCode-specific schema representation
+
+#### Scenario: Strict input rejects undeclared fields
+
+- **WHEN** a tool opts into `strictArguments` and the adapter receives a call containing undeclared fields
+- **THEN** it rejects the call before invoking the consumer handler
+- **AND** V2's input schema rejects those fields at native validation as well
+- **AND** declared scalar constraints and optionality remain unchanged
+
+#### Scenario: Strict input is not requested
+
+- **WHEN** a consumer omits `strictArguments`
+- **THEN** registration and execution preserve the existing input behavior
