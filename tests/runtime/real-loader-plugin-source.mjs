@@ -173,11 +173,30 @@ function formatProbeError(error, seen = new Set(), depth = 0) {
   }
 }
 
-const loaderCandidate = createOpenCodeServerPlugin({
-  id: "opencode-version-adapter-real-loader-smoke",
-  requiredCapabilities: [CAPABILITIES.serverLifecycle],
-  bindings: {},
-});
+function nativeContextCandidate(generation, expectedContext, expectedOptions) {
+  let called = false;
+  const candidate = createOpenCodeServerPlugin({
+    id: "opencode-version-adapter-real-loader-smoke",
+    requiredCapabilities: [CAPABILITIES.serverLifecycle],
+    nativeContext: true,
+    createBindings({ native, options }) {
+      if (native.generation !== generation || native.context !== expectedContext) {
+        fail("native binding context did not preserve the loader generation or object identity");
+      }
+      if (options !== expectedOptions) fail("native binding context changed host options");
+      if (generation === "v1" && !native.context.client) fail("native V1 client is absent");
+      if (generation === "v2" && typeof native.context.tool?.transform !== "function") {
+        fail("native V2 tool domain is absent");
+      }
+      called = true;
+      return {};
+    },
+  });
+  return {
+    candidate,
+    assertCalled() { if (!called) fail("native binding factory was not invoked"); },
+  };
+}
 
 const v2CapabilityCandidate = createOpenCodeServerPlugin({
   id: "opencode-version-adapter-v2-capability-probe",
@@ -261,8 +280,10 @@ function assertDisposed(agents) {
 
 export default {
   id: v2CapabilityCandidate.id,
-  async server(input) {
-    const hooks = await loaderCandidate.server(input);
+  async server(input, options) {
+    const probe = nativeContextCandidate("v1", input, options);
+    const hooks = await probe.candidate.server(input, options);
+    probe.assertCalled();
     await record("server");
     return hooks;
   },
@@ -271,8 +292,13 @@ export default {
     let namespaceCleanup;
     let disposed = false;
     let agentListShape = "not-observed";
-    let stage = "agent.list shape probe";
+    let stage = "native context probe";
     try {
+      const probe = nativeContextCandidate("v2", context, context.options);
+      const nativeCleanup = await probe.candidate.setup(context);
+      try { probe.assertCalled(); } finally { await nativeCleanup?.(); }
+
+      stage = "agent.list shape probe";
       agentListShape = summarizeAgentListResult(await context.agent.list());
 
       stage = "adapter setup";

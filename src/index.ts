@@ -155,6 +155,9 @@ export {
   type OpenCodeServerBindings,
   type OpenCodeServerBindingsContext,
   type OpenCodeServerBindingsFactory,
+  type OpenCodeNativeContext,
+  type OpenCodeServerNativeBindingsContext,
+  type OpenCodeServerNativeBindingsFactory,
   type OpenCodeServerPluginModule,
   type OpenCodeServerPluginOptions,
 } from "./server-plugin.js";

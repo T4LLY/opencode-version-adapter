@@ -66,6 +66,22 @@ export type OpenCodeServerBindingsFactory = (
   context: OpenCodeServerBindingsContext,
 ) => MaybePromise<OpenCodeServerBindings>;
 
+/** Exact host context, distinguished by the loader entrypoint that supplied it.
+ * Consumers may supply their target SDK types; OVA does not validate them.
+ */
+export type OpenCodeNativeContext<V1Context = unknown, V2Context = unknown> =
+  | { readonly generation: "v1"; readonly context: V1Context }
+  | { readonly generation: "v2"; readonly context: V2Context };
+
+export interface OpenCodeServerNativeBindingsContext<V1Context = unknown, V2Context = unknown>
+  extends OpenCodeServerBindingsContext {
+  readonly native: OpenCodeNativeContext<V1Context, V2Context>;
+}
+
+export type OpenCodeServerNativeBindingsFactory<V1Context = unknown, V2Context = unknown> = (
+  context: OpenCodeServerNativeBindingsContext<V1Context, V2Context>,
+) => MaybePromise<OpenCodeServerBindings>;
+
 interface OpenCodeServerPluginBaseOptions {
   readonly id: string;
   /** Optional V2 RPC host control; does not make RPC a required capability. */
@@ -76,15 +92,23 @@ interface OpenCodeServerPluginBaseOptions {
   readonly v2ToolNamespace?: V2CustomToolNamespace;
 }
 
-export type OpenCodeServerPluginOptions = OpenCodeServerPluginBaseOptions &
+export type OpenCodeServerPluginOptions<V1Context = unknown, V2Context = unknown> =
+  OpenCodeServerPluginBaseOptions &
   (
     | {
+        readonly nativeContext?: false;
         readonly bindings: OpenCodeServerBindings;
         readonly createBindings?: never;
       }
     | {
+        readonly nativeContext?: false;
         readonly bindings?: never;
         readonly createBindings: OpenCodeServerBindingsFactory;
+      }
+    | {
+        readonly nativeContext: true;
+        readonly bindings?: never;
+        readonly createBindings: OpenCodeServerNativeBindingsFactory<V1Context, V2Context>;
       }
   );
 
@@ -101,9 +125,17 @@ export interface OpenCodeServerPluginModule {
   readonly setup: (context: unknown) => MaybePromise<Cleanup | void>;
 }
 
-export function createOpenCodeServerPlugin(
-  options: OpenCodeServerPluginOptions,
+export function createOpenCodeServerPlugin<V1Context = unknown, V2Context = unknown>(
+  options: OpenCodeServerPluginOptions<V1Context, V2Context>,
 ): OpenCodeServerPluginModule {
+  if (
+    options.nativeContext === true &&
+    (typeof options.createBindings !== "function" || options.bindings !== undefined)
+  ) {
+    throw new AdapterInitializationError(
+      "nativeContext requires createBindings without static bindings",
+    );
+  }
   return {
     id: options.id,
     async server(context: unknown, hostOptions?: unknown) {
@@ -151,6 +183,7 @@ export function createOpenCodeServerPlugin(
       }
       const bindings = await resolveBindings(
         options,
+        { generation: "v1", context: context as V1Context },
         hostOptions,
         workspaceCreation,
         rootSessionCreation,
@@ -216,6 +249,7 @@ export function createOpenCodeServerPlugin(
       try {
         const bindings = await resolveBindings(
           options,
+          { generation: "v2", context: context as V2Context },
           readV2HostOptions(context),
           undefined,
           undefined,
@@ -252,8 +286,9 @@ export function createOpenCodeServerPlugin(
   };
 }
 
-async function resolveBindings(
-  options: OpenCodeServerPluginOptions,
+async function resolveBindings<V1Context, V2Context>(
+  options: OpenCodeServerPluginOptions<V1Context, V2Context>,
+  native: OpenCodeNativeContext<V1Context, V2Context>,
   hostOptions: unknown,
   workspaceCreation?: WorkspaceCreator,
   rootSessionCreation?: RootSessionCreator,
@@ -268,7 +303,7 @@ async function resolveBindings(
   vcsDiff?: VcsDiffReader,
 ): Promise<OpenCodeServerBindings> {
   if (options.createBindings !== undefined) {
-    return await options.createBindings({
+    const factoryContext: OpenCodeServerBindingsContext = {
       options: hostOptions,
       ...(pluginRpc === undefined ? {} : { pluginRpc }),
       ...(toolCatalog === undefined ? {} : { toolCatalog }),
@@ -285,7 +320,11 @@ async function resolveBindings(
       ...(sessionNotificationDelivery === undefined
         ? {}
         : { sessionNotificationDelivery }),
-    });
+    };
+    if (options.nativeContext === true) {
+      return await options.createBindings({ ...factoryContext, native });
+    }
+    return await options.createBindings(factoryContext);
   }
   return options.bindings;
 }

@@ -29,6 +29,13 @@ Build first so the smoke test exercises the same compiled package entrypoint tha
 npm run build
 node tests/runtime/real-loader-smoke.mjs
 
+The real-loader probe also checks that opted-in `createBindings` receives the
+original host context and correct generation, along with unchanged plugin options.
+It does not establish compatibility of all native SDK methods; consumers must
+compile against their chosen official SDK versions and verify actual native
+operations. The unit tests cover native context identity, narrowing with fixture
+types, coexistence with existing controllers and old factory compatibility.
+
 ## V1 loader trigger
 
 The V1 real-loader smoke uses `opencode session list --format json` from an

@@ -1,6 +1,6 @@
 # Usage Guidelines
 
-`opencode-version-adapter` is the OpenCode compatibility boundary. Consumers should depend on its normalized contract rather than OpenCode generation-specific behavior.
+`opencode-version-adapter` is the OpenCode compatibility boundary. Consumers may use its normalized contract or opt into native generation-specific integration when the shared contract does not fit.
 
 ## Server entrypoint
 
@@ -8,7 +8,58 @@ Install `opencode-version-adapter` and import from the package root. Do not impo
 
 A server consumer normally default-exports the result of `createOpenCodeServerPlugin`, declares only the capabilities it actually requires, and supplies generation-independent bindings for those capabilities. The same returned module exposes the v1 `server` shape and v2 `setup` shape; consumer code does not choose between them.
 
-The factory public types intentionally do not expose OpenCode v1/v2 native context types. If a required semantic value is missing from the normalized bindings, extend the adapter contract specification rather than reaching through to generation internals.
+Ordinary bindings retain the normalized contract. When that contract cannot represent a native feature, prefer native context access over extending the shared abstraction.
+
+### Native context access (0.5.7)
+
+An integration can opt into the original host context with `nativeContext: true` and
+`createBindings`. Use the official SDK types for the OpenCode releases that the
+consumer actually targets (e.g. V1.18.30 and V2.4.4):
+
+```typescript
+import type { PluginInput } from "@opencode-ai/plugin";
+import type { Plugin } from "@opencode/plugin";
+import { createOpenCodeServerPlugin } from "@t4lly/opencode-version-adapter";
+
+export default createOpenCodeServerPlugin<PluginInput, Plugin.Context>({
+  id: "example",
+  nativeContext: true,
+  requiredCapabilities: [],
+  createBindings({ native, options }) {
+    if (native.generation === "v1") {
+      const client = native.context.client;
+      // Use the V1 SDK in V1-specific integration.
+      void client;
+    } else {
+      const tool = native.context.tool;
+      // Use the V2 SDK in V2-specific integration.
+      void tool;
+    }
+    void options;
+    return {};
+  },
+});
+```
+
+Install the appropriate SDKs in the consumer if using their types. OVA neither
+pins nor loads them. Without explicit type arguments both contexts are `unknown`.
+The type parameters are a consumer assertion of the targeted SDK contract, not a
+runtime check that the installed host implements that contract. The discriminant
+is selected by the host's loader; `native.context` is its exact original object.
+Legacy factories and static bindings are unchanged and receive no native field.
+
+Keep generation-specific code in the consumer's integration modules. Native APIs
+are not OVA capabilities: consumers must check host compatibility and own their
+registrations, errors, cleanup and failure rollback. Do not register the same
+operation both natively and through a required shared capability. The binding
+factory runs before adapter-owned capability registration; do not perform
+irreversible native side effects there before handling possible setup failures.
+V1 still returns hooks through the existing loader path; native context access
+does not add a new V1 hook-return or merge mechanism. Existing shared capabilities can coexist with native integration. The required
+capability list is still common to both loader entrypoints; selecting different
+required capabilities per generation or merging V1 native hooks is not part of
+this change.
+
 
 ## V2 tool namespaces
 
@@ -50,9 +101,9 @@ Existing tool definitions retain their previous behavior if this flag is omitted
 
 Do not branch on OpenCode v1/v2 behavior in normal consumer code when the adapter already owns that difference.
 
-If a required behavior differs by OpenCode generation, prefer extending the adapter contract instead of exposing generation-specific APIs to consumers.
+Use the opt-in native context for native-only features or where adapting would lose semantics. Extend the shared capability contract only for demonstrated equivalent behavior that benefits multiple consumers.
 
-Do not treat OpenCode SDK types as the shared consumer contract. SDK response envelopes and other host-specific shapes should remain behind the adapter boundary.
+Do not treat OpenCode SDK types as the shared consumer contract. Keep native SDK response envelopes and other host-specific shapes inside the chosen generation-specific integration boundary, whether that boundary is in OVA or in the consumer.
 
 ## Required capabilities
 

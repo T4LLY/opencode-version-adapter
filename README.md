@@ -18,6 +18,12 @@ Import the stable contract from the package root. `createOpenCodeServerPlugin` c
 
 See [`docs/usage.md`](docs/usage.md) for integration guidelines and recommended usage patterns.
 
+Since 0.5.7, consumers may opt into the original OpenCode context with
+`nativeContext: true` in the server factory and supply their own official V1/V2
+SDK types. Existing capability users do not need to change. Prefer the native
+path for generation-specific features that cannot be represented without loss
+by the shared contract.
+
 Registered V2 tools can request permission through the existing normalized
 `requestPermission` channel when the Host supplies plugin-level
 `permission.assert`. The adapter captures that API at setup and sends the
