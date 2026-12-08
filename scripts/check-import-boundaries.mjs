@@ -5,6 +5,19 @@ import { checkBoundaries } from "./lib/import-boundaries.mjs"
 // (Demand, WASIX) and must not own persistent state, locks or admission policy.
 await checkBoundaries(fileURLToPath(new URL("..", import.meta.url)), [
   {
+    name: "server does not import TUI",
+    directory: "src",
+    exclude: ["src/tui/"],
+    forbidSpecifiers: [/(^|\/)tui(\/|\.|$)/],
+    reason: "server compatibility must not depend on TUI adaptation",
+  },
+  {
+    name: "TUI does not import server adapters",
+    directory: "src/tui",
+    forbidSpecifiers: [/(^|\/)adapters\//, /(^|\/)server-plugin\.js$/, /^\.\.\/index\.js$/],
+    reason: "TUI adaptation is an independent runtime boundary",
+  },
+  {
     name: "no consumer packages",
     directory: "src",
     forbidSpecifiers: [/^@t4lly\/(?!opencode-version-adapter)/, /^demand-runtime(\/|$)/, /^wasix-isolate(\/|$)/],

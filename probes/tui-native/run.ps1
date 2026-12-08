@@ -1,6 +1,7 @@
 param(
     [ValidateSet('app', 'setup')][string]$Registration = 'app',
-    [string]$Executable = 'opencode'
+    [string]$Executable = 'opencode',
+    [switch]$Adapter
 )
 $ErrorActionPreference = 'Stop'
 $runId = [guid]::NewGuid().ToString('N')
@@ -21,7 +22,10 @@ try {
     foreach ($dir in @($workspace, $env:XDG_CONFIG_HOME, $env:XDG_DATA_HOME, $env:XDG_STATE_HOME, $env:XDG_CACHE_HOME, $env:OPENCODE_CONFIG_DIR)) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
-    $package = (Resolve-Path $PSScriptRoot).Path.Replace('\', '/')
+    if ($Adapter -and $Registration -ne 'app') { throw 'Adapter supports only app registration' }
+    $probePath = if ($Adapter) { Join-Path $PSScriptRoot '../tui-adapter' } else { $PSScriptRoot }
+    if ($Adapter -and -not (Test-Path (Join-Path $PSScriptRoot '../../dist/tui/index.js'))) { throw 'Run npm run build first' }
+    $package = (Resolve-Path $probePath).Path.Replace('\', '/')
     $config = @{ plugins = @(@{ package = $package; options = @{ registration = $Registration } }) }
     $config | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM (Join-Path $workspace 'opencode.json')
     Push-Location $workspace
@@ -29,7 +33,7 @@ try {
         & $Executable --version
         if ($LASTEXITCODE -ne 0) { throw 'OpenCode version check failed' }
         Write-Host "Probe workspace: $workspace"
-        Write-Host "Registration mode: $Registration. No model prompt should be sent."
+        Write-Host "Registration mode: $Registration. Adapter: $Adapter. No model prompt should be sent."
         Write-Host 'Use /ova-tui-probe alpha, /ova-tui-probe (select beta), /ova-tui-probe (Escape).'
         & $Executable --standalone
         if ($LASTEXITCODE -ne 0) { throw "OpenCode exited with code $LASTEXITCODE" }
