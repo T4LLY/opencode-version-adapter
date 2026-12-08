@@ -1,0 +1,10 @@
+{
+  "name": "ova-native-tui-probe",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./server.js",
+    "./tui": "./tui.js",
+    "./rpc": "./rpc.js"
+  }
+}
